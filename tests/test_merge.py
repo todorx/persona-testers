@@ -94,6 +94,70 @@ class MergeTest(unittest.TestCase):
             self.assertIn("| check-android | android | not reproduced |", md)
             self.assertIn("verdict check-ios: REPRODUCED", out)
 
+    def test_bug_replay_shows_step_results(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/personas.json", [{"id": "check-ios", "kind": "feature", "platform": "ios"}])
+            write(run + "/check-ios/findings.json", {"verdict": "unclear", "issues": [], "steps": [
+                {"n": 1, "result": "ok"}, {"n": 2, "result": "ok"}, {"n": 3, "result": "missing"}, {"n": 4, "result": "ok"}]})
+            out, md = self.run_merge(run)
+            self.assertIn("| Tester | Platform | Verdict | Steps | Evidence |", md)
+            self.assertIn("3 of 4 steps done; first problem: step 3 (missing)", md)
+
+    def test_cause_splits_bugs_from_friction_and_test_setup_problems(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/personas.json", [{"id": "ana", "kind": "icp"}, {"id": "big", "kind": "stress"}])
+            write(run + "/ana/findings.json", {"issues": [
+                {"title": "Free option is hard to find", "severity": "major", "cause": "friction", "screens": ["03"]},
+                {"title": "Email field would not take Cyrillic", "severity": "minor", "cause": "environment"},
+                {"title": "Pay button does nothing", "severity": "blocker", "cause": "app", "screens": ["05", "06"]}]})
+            write(run + "/big/findings.json", {"issues": [
+                {"title": "Pay button does nothing when tapped", "severity": "major", "cause": "defect", "screens": ["04"]}]})
+            out, md = self.run_merge(run)
+            self.assertIn("2 persona(s), 1 distinct issue(s)", out)  # only the bug is counted
+            self.assertIn("1 friction note(s) and 1 test-setup problem(s)", md)
+            self.assertIn("| blocker | Pay button does nothing | bug | everyone (2) | ana 05,06; big 04 |", md)
+            self.assertIn("## Friction for these personas", md)
+            self.assertIn("## Probably the test setup, not the app", md)
+            self.assertNotIn("[major] Free option", out)  # friction is not in the digest
+
+    def test_missing_cause_is_unclear_and_missing_screens_are_flagged(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/a/findings.json", {"issues": [{"title": "Strange spacing", "severity": "minor"}]})
+            out, md = self.run_merge(run)
+            self.assertIn("| minor | Strange spacing | unclear | a | none cited |", md)
+
+    def test_debrief_table_and_tally_for_customer_personas_only(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/personas.json", [{"id": "marija", "kind": "icp"}, {"id": "goran", "kind": "icp"},
+                                           {"id": "check-ios", "kind": "feature"}])
+            write(run + "/marija/findings.json", {"issues": [], "debrief": {
+                "keep": "maybe", "pay": "no", "keep_why": "Useful calendar.", "pay_why": "Wants the free tier first.",
+                "most_confusing": "Where the fasting rules are"}})
+            write(run + "/goran/findings.json", {"issues": [], "debrief": {"keep": "yes", "pay": "never_seen_a_price"}})
+            write(run + "/check-ios/findings.json", {"issues": [], "debrief": {"keep": "no", "pay": "no"}})
+            out, md = self.run_merge(run)
+            self.assertIn("## Would they keep it? Would they pay?", md)
+            self.assertIn("Keep the app: 1 yes, 1 maybe.", md)  # the feature checker has no opinion
+            self.assertIn("Pay: 1 no, 1 no price seen.", md)
+            self.assertIn("hypotheses to check with real people", md)
+            self.assertIn("| marija | maybe | no | Useful calendar. Wants the free tier first. Most confusing: Where the fasting rules are |", md)
+            self.assertNotIn("| check-ios | no | no |", md)
+
+    def test_coverage_column_comes_from_coverage_json(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/ana/findings.json", {"issues": []})
+            write(run + "/ana/coverage.json", {"screens": 7, "actions": 24, "repeat_views": 5})
+            write(run + "/sam/findings.json", {"issues": []})
+            out, md = self.run_merge(run)
+            self.assertIn("| Covered |", md)
+            self.assertIn("7 screens / 24 actions (5 repeat views)", md)
+
+    def test_no_coverage_column_without_coverage(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/ana/findings.json", {"issues": []})
+            out, md = self.run_merge(run)
+            self.assertNotIn("Covered", md)
+
 
 if __name__ == "__main__":
     unittest.main()

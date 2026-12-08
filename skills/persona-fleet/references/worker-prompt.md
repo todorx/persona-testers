@@ -14,11 +14,15 @@ Your job: test the app as ONE persona on ONE phone.
 - Device id: <udid or adb serial>
 - App id: <bundle id or package name>
 - Output folder: <ABSOLUTE PATH>/persona-results/<run>/<id>/
+- Run `device.py setup` with the persona file above (it sits in your output folder), so every action is logged.
 - The device is yours alone: you may use --fresh and wipe the app's data.
 - Other workers are using other devices at the same time. Never touch a device that is not yours.
 
 Hard rules: test data only, never complete a payment or anything irreversible, keep screenshots
 inside your output folder. Always run `device.py reset` at the end, even after a crash.
+
+At the end: tag every issue with its `cause` and screenshots, and for customer and edge-case personas write the
+`debrief` (keep it? pay for it?) in findings.json, exactly as the skill describes.
 
 When finished, reply in three lines: persona and device, score out of 10, worst issue.
 ```

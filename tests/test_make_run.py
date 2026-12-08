@@ -89,6 +89,27 @@ class Feature(unittest.TestCase):
             self.assertIn("not_reproduced", p["goal"])
             self.assertEqual(p["brief"], "Open Prayers, tap Evening, app crashes")
 
+    def test_bug_report_steps_are_numbered_and_kept_as_data(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = run("feature", tmp + "/run", "--brief", "Evening prayer crashes", "--bug", "--platforms", "android",
+                    "--step", "Open the Prayers tab", "--step", "Tap Evening prayer.", "--expected", "The prayer text opens",
+                    "--actual", "The app closes")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            p = load(tmp + "/run/check-android/persona.json")
+            self.assertEqual(p["steps"], [{"n": 1, "do": "Open the Prayers tab"}, {"n": 2, "do": "Tap Evening prayer."}])
+            self.assertEqual((p["expected"], p["actual"]), ("The prayer text opens", "The app closes"))
+            self.assertIn("1) Open the Prayers tab. 2) Tap Evening prayer.", p["goal"])
+            self.assertIn("Expected: The prayer text opens.", p["goal"])
+            self.assertIn("Reported instead: The app closes.", p["goal"])
+            self.assertTrue(any("missing" in b for b in p["behaviors"]))  # the replay-with-fallback rule
+
+    def test_without_steps_nothing_extra_is_added(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            run("feature", tmp + "/run", "--brief", "Crash on start", "--bug", "--platforms", "ios")
+            p = load(tmp + "/run/check-ios/persona.json")
+            self.assertNotIn("steps", p)
+            self.assertNotIn("expected", p)
+
 
 if __name__ == "__main__":
     unittest.main()

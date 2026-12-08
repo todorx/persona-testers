@@ -58,6 +58,13 @@ Pick the few that matter for **this** app. Turn each into something a tester can
 - Make each persona a believable individual (a name, an age, a place, one concrete goal),
   not a category.
 
+## Traits: how each person tests
+
+Besides who they are, give each persona three short `traits` (see `persona-format.md`): a **mindset**, an
+**exploration** style and a **habit**. Spread them across the group so the personas explore in different
+ways. They shape how the tester moves through the app, not what you show the user, so keep them out of the
+table.
+
 ## Saving it
 
 After the user confirms, offer once: "Save this customer profile so next time I only ask if

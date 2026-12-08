@@ -17,6 +17,8 @@ iOS Simulator (needs Xcode + AXe) and on an Android emulator (needs adb).
     device.py key      <platform> <id> back|home|enter|backspace
 
 <platform> is "ios" or "android". <id> is a simulator UDID or an adb serial.
+After `setup`, every action is logged to <output folder>/trace.jsonl and every screenshot is compared with
+the earlier ones (coverage.json, plus a "coverage:" hint line). to_maestro.py turns the trace into a flow.
 Standard library only. Errors go to stderr as "Error: ..." with exit code 1.
 """
 import argparse
@@ -66,13 +68,15 @@ def state_file(platform, dev):
 
 def load_state(platform, dev):
     try:
-        return json.load(open(state_file(platform, dev)))
+        with open(state_file(platform, dev)) as f:
+            return json.load(f)
     except Exception:
         return {}
 
 
 def save_state(platform, dev, st):
-    json.dump(st, open(state_file(platform, dev), "w"))
+    with open(state_file(platform, dev), "w") as f:
+        json.dump(st, f)
 
 
 def clear_state(platform, dev):
@@ -80,6 +84,117 @@ def clear_state(platform, dev):
         os.remove(state_file(platform, dev))
     except OSError:
         pass
+
+
+# ------------------------------------------------- trace and screen coverage
+#
+# While a tester works, every action is appended to <output folder>/trace.jsonl
+# (to_maestro.py turns that into a replayable flow) and every screenshot is
+# compared with the screens seen before (coverage.json, and a one-line hint that
+# tells the tester when it is going in circles). The output folder is the one that
+# holds persona.json (`setup --persona`), or the folder given to `shot`.
+
+BUDGETS = {"icp": 30, "stress": 30, "device": 20, "feature": 25}
+SAME_SCREEN = 0.75    # share of matching labels that makes two screenshots "the same screen"
+
+
+def screen_signature(elems):
+    """A comparable fingerprint of a screen: its labels, with digits blurred so clocks and counters do not matter."""
+    sig = set()
+    for e in elems:
+        label = re.sub(r"\d+", "#", (e.get("label") or "").lower()).strip()[:40]
+        if label and not label.startswith("("):
+            sig.add("%s:%s" % ("text" if e["kind"] == "text" else "ctl", label))
+    return sorted(sig)
+
+
+def same_screen(a, b):
+    a, b = set(a), set(b)
+    return bool(a and b) and len(a & b) / len(a | b) >= SAME_SCREEN
+
+
+def screen_title(elems):
+    for kind in ("text", None):
+        for e in sorted(elems, key=lambda e: (e["y"], e["x"])):
+            if (kind is None or e["kind"] == kind) and e["label"] and not e["label"].startswith("("):
+                return e["label"][:40]
+    return ""
+
+
+def register_screen(st, nn, sig, title=""):
+    """Record one screenshot in the state. Returns (screen number, visit count, first shot)."""
+    screens = st.setdefault("screens", [])
+    for i, s in enumerate(screens, 1):
+        if same_screen(sig, s["sig"]):
+            s["visits"] += 1
+            return i, s["visits"], s["first"]
+    screens.append({"sig": sig, "first": nn, "visits": 1, "title": title})
+    return len(screens), 1, nn
+
+
+def coverage_hint(number, visits, first, actions, budget):
+    line = "coverage: new screen (#%d)" % number if visits == 1 else \
+        "coverage: seen before (first in shot %s, visit %d). Going in circles? Try something different." % (first, visits)
+    line += " | action %d of ~%d" % (actions, budget)
+    if actions >= budget:
+        line += " | budget reached: finish up and write the report"
+    elif actions >= budget - 3:
+        line += " | %d action(s) left" % (budget - actions)
+    return line
+
+
+def element_at(elems, x, y):
+    """The control (else the text) under a tap point, smallest first."""
+    hits = [e for e in elems if abs(x - e["x"]) <= e["w"] / 2 and abs(y - e["y"]) <= e["h"] / 2]
+    hits.sort(key=lambda e: (e["kind"] == "text", e["w"] * e["h"]))
+    return hits[0] if hits else None
+
+
+def note_shot(platform, dev, outdir, nn, elems, size):
+    """Called after every screenshot. Returns the coverage hint line, or "" if there is no tree."""
+    st = load_state(platform, dev)
+    st["last_shot"] = nn
+    if not st.get("trace_dir"):
+        st["trace_dir"] = os.path.abspath(outdir)
+    line = ""
+    if elems:
+        st["screen_size"] = list(size)
+        st["last_elems"] = [{k: e[k] for k in ("kind", "label", "x", "y", "w", "h")} for e in elems]
+        number, visits, first = register_screen(st, nn, screen_signature(elems), screen_title(elems))
+        budget = st.get("budget") or BUDGETS["icp"]
+        line = coverage_hint(number, visits, first, st.get("actions", 0), budget)
+        shots = sum(s["visits"] for s in st["screens"])
+        cov = {"screens": len(st["screens"]), "screenshots": shots, "repeat_views": shots - len(st["screens"]),
+               "actions": st.get("actions", 0), "budget": budget,
+               "list": [{"first_shot": s["first"], "visits": s["visits"], "title": s["title"]} for s in st["screens"]]}
+        with open(os.path.join(st["trace_dir"], "coverage.json"), "w") as f:
+            json.dump(cov, f, indent=2, ensure_ascii=False)
+    save_state(platform, dev, st)
+    return line
+
+
+def trace_action(platform, dev, action, counts=True, **rec):
+    """Append one action to trace.jsonl (does nothing before `setup` or the first `shot`)."""
+    st = load_state(platform, dev)
+    d = st.get("trace_dir")
+    if not d:
+        return
+    if action == "tap" and "x" in rec:
+        hit = element_at(st.get("last_elems", []), rec["x"], rec["y"])
+        if hit:
+            rec["label"], rec["kind"] = hit["label"], hit["kind"]
+    w, h = st.get("screen_size") or (0, 0)
+    if w and h:
+        for k_x, k_y, name in (("x", "y", "at"), ("x1", "y1", "from"), ("x2", "y2", "to")):
+            if k_x in rec:
+                rec[name] = "%d%%,%d%%" % (round(100 * rec[k_x] / w), round(100 * rec[k_y] / h))
+    if counts:
+        st["actions"] = st.get("actions", 0) + 1
+    rec.update(action=action, step=st.get("actions", 0), platform=platform, screen=st.get("last_shot", "00"))
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "trace.jsonl"), "a") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    save_state(platform, dev, st)
 
 
 # ------------------------------------------------------------------- locating
@@ -360,6 +475,9 @@ def a_shot(a):
     sw, sh_, elems, unl, small = parse_android_xml(xml, dens)
     print("elements:")
     print(format_screen(elems, unl, small, a.all, "px", "48dp"))
+    hint = note_shot("android", a.id, a.outdir, a.nn, elems, (sw or w, sh_ or h))
+    if hint:
+        print(hint)
 
 
 def a_tap(a):
@@ -540,6 +658,9 @@ def i_shot(a):
     print("screen: %dx%d points" % (w, h))
     print("elements:")
     print(format_screen(elems, unl, small, a.all, "pt", "44pt"))
+    hint = note_shot("ios", a.id, a.outdir, a.nn, elems, (w, h))
+    if hint:
+        print(hint)
 
 
 def i_tap(a):
@@ -676,16 +797,26 @@ def i_boot(a):
 # ----------------------------------------------------------------- dispatching
 
 
-def with_settle(fn):
+def with_settle(fn, name=None):
+    """Run an action, let the screen settle, and log it to trace.jsonl under `name`."""
     def run(a):
         fn(a)
+        if name:
+            rec = {"tap": lambda: {"x": a.x, "y": a.y, "long": bool(a.long)},
+                   "swipe": lambda: {"x1": a.x1, "y1": a.y1, "x2": a.x2, "y2": a.y2},
+                   "scroll": lambda: {"direction": a.direction},
+                   "type": lambda: {"text": a.text},
+                   "key": lambda: {"name": a.name},
+                   "launch": lambda: {"app": a.app, "fresh": bool(a.fresh)}}[name]()
+            trace_action(a.platform, a.id, name, counts=(name != "launch"), **rec)
         time.sleep(SETTLE)
     return run
 
 
 def load_persona(path):
     try:
-        return json.load(open(path))
+        with open(path) as f:
+            return json.load(f)
     except Exception as e:
         die("cannot read persona file %s: %s" % (path, e))
 
@@ -693,6 +824,10 @@ def load_persona(path):
 def cmd_setup(a):
     p = load_persona(a.persona)
     (a_setup if a.platform == "android" else i_setup)(a, p)
+    st = load_state(a.platform, a.id)  # remember where to log, and how many actions this tester gets
+    st["trace_dir"] = os.path.dirname(os.path.abspath(a.persona))
+    st["budget"] = BUDGETS.get(p.get("kind"), BUDGETS["icp"])
+    save_state(a.platform, a.id, st)
 
 
 def cmd_install(a):
@@ -740,20 +875,20 @@ def build_parser():
     p.add_argument("--app-id")
     add("reset", lambda a: (a_reset if a.platform == "android" else i_reset)(a))
     add("install", cmd_install, positional("path"))
-    p = add("launch", with_settle(lambda a: (a_launch if a.platform == "android" else i_launch)(a)), positional("app"))
+    p = add("launch", with_settle(lambda a: (a_launch if a.platform == "android" else i_launch)(a), "launch"), positional("app"))
     p.add_argument("--fresh", action="store_true", help="wipe the app's data first (new-user state)")
     add("status", lambda a: (a_status if a.platform == "android" else i_status)(a), positional("app"))
     p = add("shot", lambda a: (os.makedirs(a.outdir, exist_ok=True), (a_shot if a.platform == "android" else i_shot)(a)),
             positional("outdir", "nn"))
     p.add_argument("--all", action="store_true")
-    p = add("tap", with_settle(lambda a: (a_tap if a.platform == "android" else i_tap)(a)), num("x", "y"))
+    p = add("tap", with_settle(lambda a: (a_tap if a.platform == "android" else i_tap)(a), "tap"), num("x", "y"))
     p.add_argument("--long", action="store_true")
-    p = add("swipe", with_settle(lambda a: (a_swipe if a.platform == "android" else i_swipe)(a)), num("x1", "y1", "x2", "y2"))
+    p = add("swipe", with_settle(lambda a: (a_swipe if a.platform == "android" else i_swipe)(a), "swipe"), num("x1", "y1", "x2", "y2"))
     p.add_argument("--ms", type=int, default=400)
-    add("scroll", with_settle(lambda a: (a_scroll if a.platform == "android" else i_scroll)(a)),
+    add("scroll", with_settle(lambda a: (a_scroll if a.platform == "android" else i_scroll)(a), "scroll"),
         lambda p: p.add_argument("direction", choices=["down", "up", "left", "right"]))
-    add("type", with_settle(lambda a: (a_type if a.platform == "android" else i_type)(a)), positional("text"))
-    add("key", with_settle(lambda a: (a_key if a.platform == "android" else i_key)(a)),
+    add("type", with_settle(lambda a: (a_type if a.platform == "android" else i_type)(a), "type"), positional("text"))
+    add("key", with_settle(lambda a: (a_key if a.platform == "android" else i_key)(a), "key"),
         lambda p: p.add_argument("name", choices=["back", "home", "enter", "backspace"]))
     return ap
 

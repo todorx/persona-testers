@@ -76,6 +76,32 @@ class Layout(unittest.TestCase):
             self.assertIn("{main_task}", p["goal"])
             self.assertIn(p["device"]["form"], ("small-phone", "phone", "tablet"))
 
+    def test_stress_personas_explore_differently(self):
+        data = load(os.path.join(ROOT, "skills", "persona-fleet", "references", "stress-personas.json"))
+        for p in data:
+            self.assertEqual(sorted(p["traits"]), ["exploration", "habit", "mindset"], p["id"])
+        for key in ("mindset", "exploration", "habit"):
+            values = [p["traits"][key] for p in data]
+            self.assertEqual(len(values), len(set(values)), "two stress personas share the same %s" % key)
+
+    def test_report_format_documents_what_the_merge_script_reads(self):
+        text = read(os.path.join(ROOT, "skills", "persona-tester", "references", "report-format.md"))
+        for word in ("cause", "defect", "friction", "environment", "debrief", "never_seen_a_price", "steps", "missing"):
+            self.assertIn(word, text)
+
+    def test_worker_skill_covers_the_new_duties(self):
+        text = read(os.path.join(ROOT, "skills", "persona-tester", "SKILL.md"))
+        for phrase in ("Debrief", "Replaying a bug report", "to_maestro.py", "coverage:", "trace.jsonl"):
+            self.assertIn(phrase, text)
+        self.assertTrue(os.path.exists(os.path.join(ROOT, "skills", "persona-tester", "scripts", "to_maestro.py")))
+
+    def test_follow_up_questions_are_wired_in_and_grounded(self):
+        fleet = os.path.join(ROOT, "skills", "persona-fleet")
+        self.assertIn("references/follow-up.md", read(os.path.join(fleet, "SKILL.md")))
+        text = read(os.path.join(fleet, "references", "follow-up.md"))
+        for phrase in ("Simulated answer", "I never got that far", "trace.jsonl", "findings.json", "Never invent"):
+            self.assertIn(phrase, text)
+
     def test_skill_docs_reference_files_that_exist(self):
         for skill in ("persona-fleet", "persona-tester"):
             base = os.path.join(ROOT, "skills", skill)

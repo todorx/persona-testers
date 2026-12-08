@@ -22,8 +22,13 @@ Machine-readable. The fleet merges these into one summary, so keep titles specif
 }
 ```
 
-- `score`: the persona's own verdict, 1 to 10: would they keep the app?
-- `goal_reached`: true only if the persona finished their goal.
+- `score`: the persona's own verdict, 1 to 10: would they keep the app? (For `device` and `feature`
+  kinds, 10 means it worked perfectly, 1 means it was unusable.)
+- `goal_reached`: true only if the persona finished their goal. For `device` this is the pass or
+  fail of that phone setting.
+- `verdict`: bug reproduction only (`mode: bug`): `reproduced`, `not_reproduced` or `unclear`.
+  Use `unclear` when you could not follow the steps (a screen was missing, the build differs).
+  Put the screenshot numbers that prove it in the issue's `screens`.
 - `title`: say what is wrong and where, not "UI bug". One problem per issue.
 - `screen`: the screen's name in the app. `screens`: your screenshot numbers.
 

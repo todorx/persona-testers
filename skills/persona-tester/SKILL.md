@@ -28,6 +28,16 @@ python3 "<skill dir>/scripts/device.py" <command> <ios|android> <device-id> ...
 If one is missing and you were started directly by the user, ask once. If you
 were started by persona-fleet, it has supplied all of them.
 
+## Which kind of tester you are
+
+The persona file's `kind` says how to play it:
+
+| `kind` | How to play |
+|---|---|
+| `icp`, `stress` | Be the person: their patience, language and habits. Budget about 30 actions. |
+| `device` | There is no character. Do exactly the task in `goal`, with the same steps you would on any phone, and watch what the **phone settings** change: cut-off text, hidden buttons, contrast, mirrored layout, tablet layout. `goal_reached` is the headline result. Budget about 20 actions. |
+| `feature` | Follow the brief in `goal` exactly first (the happy path), then try a few variations: wrong input, going back, leaving and returning, rotating. Budget about 25 actions. If `mode` is `bug`, follow the steps exactly, do not work around the bug, and set `verdict` in `findings.json` to `reproduced`, `not_reproduced` or `unclear` (see `references/report-format.md`). |
+
 ## Setup (once)
 
 1. `device.py setup <platform> <id> --persona <file> --app-id <app>` applies the
@@ -54,8 +64,8 @@ want (`goal`) and how they behave (`behaviors`). A blocked step is a finding, no
 the end: do what a real person would, changing one thing at a time (another value,
 scroll, go back, another button) until you get through or give up like they would.
 
-**Budget:** about 30 actions, then write the report. Stop earlier only if the app
-crashes twice, or four different attempts at the same step all fail.
+**Budget:** the number of actions for your `kind` (table above), then write the report. Stop earlier
+only if the app crashes twice, or four different attempts at the same step all fail.
 
 Before you report "this setting does nothing", leave the screen and open it again:
 many apps only read settings when a screen opens.

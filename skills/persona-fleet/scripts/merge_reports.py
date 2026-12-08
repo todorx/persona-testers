@@ -107,7 +107,52 @@ def who(g, total):
     return ", ".join(g["personas"])
 
 
-SEGMENT_LABEL = {"icp": "target customers", "stress": "edge cases only", "both": "both"}
+SEGMENT_LABEL = {"icp": "target customers", "stress": "edge cases only", "device": "phone settings",
+                 "feature": "feature check", "both": "mixed"}
+VERDICT_LABEL = {"reproduced": "REPRODUCED", "not_reproduced": "not reproduced", "unclear": "unclear"}
+
+
+def issues_of(data):
+    return [i for i in (data.get("issues") or []) if isinstance(i, dict) and i.get("title")]
+
+
+def worst_issue(data):
+    issues = issues_of(data)
+    return max(issues, key=lambda i: RANK[sev(i.get("severity"))]) if issues else None
+
+
+def matrix_section(meta, results):
+    """Pass or fail per phone setting (devices mode)."""
+    out = ["## Device matrix", "",
+           "| Setting | Platform | Device | Task done | Issues | Worst issue |", "|---|---|---|---|---|---|"]
+    rows = sorted(results.items(), key=lambda kv: ((meta.get(kv[0]) or {}).get("setting", kv[0]), kv[0]))
+    for pid, data in rows:
+        m = meta.get(pid) or {}
+        w = worst_issue(data)
+        out.append("| %s | %s | %s | %s | %d | %s |" % (
+            m.get("setting", pid), m.get("platform", ""), data.get("device", ""),
+            {True: "pass", False: "FAIL"}.get(data.get("goal_reached"), "?"), len(issues_of(data)),
+            (w["title"] if w else "").replace("|", "/")))
+    out.append("")
+    return out
+
+
+def verdict_section(meta, results):
+    """Reproduced / not reproduced per platform (bug reproduction)."""
+    out = ["## Bug reproduction", "", "| Tester | Platform | Verdict | Evidence |", "|---|---|---|---|"]
+    for pid, data in results.items():
+        v = data.get("verdict")
+        if not v:
+            continue
+        w = worst_issue(data)
+        evidence = ""
+        if w:
+            screens = ", ".join(str(x) for x in (w.get("screens") or []))
+            evidence = "%s%s" % (w["title"].replace("|", "/"), (" (screens %s)" % screens) if screens else "")
+        out.append("| %s | %s | %s | %s |" % (pid, (meta.get(pid) or {}).get("platform", ""),
+                                               VERDICT_LABEL.get(v, v), evidence))
+    out.append("")
+    return out
 
 
 def render(run_dir, meta, results, incomplete, groups):
@@ -119,13 +164,18 @@ def render(run_dir, meta, results, incomplete, groups):
     if incomplete:
         out.append("**%d persona(s) did not finish:** %s" % (len(incomplete), ", ".join(incomplete)))
     out.append("")
+    kinds = {(meta.get(p) or {}).get("kind", "icp") for p in results}
+    if results and kinds == {"device"}:
+        out += matrix_section(meta, results)
+    if any(d.get("verdict") for d in results.values()):
+        out += verdict_section(meta, results)
     out.append("## Issues, most serious first")
     out.append("")
     if groups:
         out += ["| Severity | Issue | Hit by | Screen | Segment |", "|---|---|---|---|---|"]
         for g in groups:
             out.append("| %s | %s | %s | %s | %s |" % (g["severity"], g["title"].replace("|", "/"), who(g, total),
-                                                         (g["screen"] or "").replace("|", "/"), SEGMENT_LABEL[g["segment"]]))
+                                                         (g["screen"] or "").replace("|", "/"), SEGMENT_LABEL.get(g["segment"], g["segment"])))
     else:
         out.append("No issues reported.")
     out.append("")
@@ -167,6 +217,9 @@ def main():
     print("wrote %s" % path)
     print("%d persona(s), %d distinct issue(s)%s" % (len(results), len(groups),
                                                      (", %d did not finish" % len(incomplete)) if incomplete else ""))
+    for pid, data in results.items():
+        if data.get("verdict"):
+            print("  verdict %s: %s" % (pid, VERDICT_LABEL.get(data["verdict"], data["verdict"])))
     for line in digest(groups, results, a.top):
         print("  " + line)
 

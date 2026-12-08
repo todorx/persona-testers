@@ -7,8 +7,18 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def read(path):
+    with open(path) as f:
+        return f.read()
+
+
+def load(path):
+    with open(path) as f:
+        return json.load(f)
+
+
 def frontmatter(path):
-    text = open(path).read()
+    text = read(path)
     m = re.match(r"^---\n(.*?)\n---\n", text, re.S)
     assert m, "no frontmatter in %s" % path
     return dict(line.split(":", 1) for line in m.group(1).splitlines() if ":" in line)
@@ -16,8 +26,8 @@ def frontmatter(path):
 
 class Layout(unittest.TestCase):
     def test_plugin_and_marketplace_json(self):
-        plugin = json.load(open(os.path.join(ROOT, ".claude-plugin", "plugin.json")))
-        market = json.load(open(os.path.join(ROOT, ".claude-plugin", "marketplace.json")))
+        plugin = load(os.path.join(ROOT, ".claude-plugin", "plugin.json"))
+        market = load(os.path.join(ROOT, ".claude-plugin", "marketplace.json"))
         self.assertEqual(plugin["name"], "persona-testers")
         self.assertEqual(market["plugins"][0]["name"], plugin["name"])
         self.assertEqual(market["plugins"][0]["source"], "./")
@@ -30,12 +40,33 @@ class Layout(unittest.TestCase):
             self.assertEqual(fm["name"].strip(), os.path.basename(d))
             self.assertTrue(20 < len(fm["description"].strip()) < 1024)
 
-    def test_command_has_description(self):
-        fm = frontmatter(os.path.join(ROOT, "commands", "test.md"))
-        self.assertIn("description", fm)
+    def test_commands_have_descriptions_and_name_a_mode(self):
+        names = sorted(os.path.basename(f)[:-3] for f in glob.glob(os.path.join(ROOT, "commands", "*.md")))
+        self.assertEqual(names, ["test", "test-devices", "test-feature"])
+        for name, mode in (("test", "personas"), ("test-devices", "devices"), ("test-feature", "feature")):
+            path = os.path.join(ROOT, "commands", name + ".md")
+            self.assertIn("description", frontmatter(path))
+            self.assertIn("**%s** mode" % mode, read(path))
+
+    def test_every_mode_has_a_reference_file(self):
+        text = read(os.path.join(ROOT, "skills", "persona-fleet", "SKILL.md"))
+        for mode in ("personas", "devices", "feature"):
+            self.assertTrue(os.path.exists(os.path.join(ROOT, "skills", "persona-fleet", "references", "mode-%s.md" % mode)))
+            self.assertIn("references/mode-%s.md" % mode, text)
+
+    def test_device_matrix_is_valid(self):
+        data = load(os.path.join(ROOT, "skills", "persona-fleet", "references", "device-matrix.json"))
+        ids = [c["id"] for c in data]
+        self.assertEqual(len(ids), len(set(ids)))
+        sizes = {"standard": 0, "quick": 0, "full": 0}
+        for c in data:
+            self.assertIn(c["device"]["form"], ("small-phone", "phone", "tablet"))
+            for s in c["sets"]:
+                sizes[s] += 1
+        self.assertEqual(sizes, {"standard": 6, "quick": 4, "full": 8})
 
     def test_stress_personas_are_valid(self):
-        data = json.load(open(os.path.join(ROOT, "skills", "persona-fleet", "references", "stress-personas.json")))
+        data = load(os.path.join(ROOT, "skills", "persona-fleet", "references", "stress-personas.json"))
         ids = [p["id"] for p in data]
         self.assertEqual(len(ids), len(set(ids)))
         for p in data:
@@ -48,7 +79,7 @@ class Layout(unittest.TestCase):
     def test_skill_docs_reference_files_that_exist(self):
         for skill in ("persona-fleet", "persona-tester"):
             base = os.path.join(ROOT, "skills", skill)
-            text = open(os.path.join(base, "SKILL.md")).read()
+            text = read(os.path.join(base, "SKILL.md"))
             for ref in re.findall(r"`((?:references|scripts)/[\w.\-]+)`", text):
                 self.assertTrue(os.path.exists(os.path.join(base, ref)), "%s mentions missing %s" % (skill, ref))
 

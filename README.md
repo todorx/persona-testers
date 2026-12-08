@@ -8,7 +8,7 @@ Two skills for [Claude Code](https://claude.com/claude-code):
 
 | Skill | What it does |
 |---|---|
-| `persona-fleet` | The team lead. Checks your machine, asks who your customer is, builds personas, runs them in safe batches, merges the results into one `SUMMARY.md`. |
+| `persona-fleet` | The team lead, with three modes (personas, devices, feature). Checks your machine, plans the run with you, runs the testers in safe batches, merges the results into one `SUMMARY.md`. |
 | `persona-tester` | The worker. Plays one persona on one phone: looks at a screenshot after every action, taps, types, scrolls, and writes a bug report. |
 
 ## Install
@@ -19,21 +19,26 @@ Two skills for [Claude Code](https://claude.com/claude-code):
 ```
 
 Or copy `skills/persona-fleet` and `skills/persona-tester` into `~/.claude/skills/` (all projects)
-or `<project>/.claude/skills/` (one project). Copy `commands/test.md` to `.claude/commands/` to get a
-short `/test`.
+or `<project>/.claude/skills/` (one project). Copy `commands/*.md` to `.claude/commands/` for short commands.
 
 ## Use
 
-In your app's project:
+In your app's project. Three commands, one per question:
 
-```text
-/persona-testers:test            # or /test if you copied the command into the project
-/persona-testers:test ios 4      # iOS only, 4 personas
-```
+| Command | Question it answers | Asks you |
+|---|---|---|
+| `/persona-testers:test` | Do my target customers get what they came for? | Your ideal customer and market (one line, plus an optional document) |
+| `/persona-testers:test-devices` | Does one task work on every phone setting: largest text, right-to-left, small screen, tablet, dark mode, offline? | The task, in one line |
+| `/persona-testers:test-feature "<what>"` | Does this feature work end to end? Does this bug report reproduce? | Nothing beyond the brief |
 
-It asks for a customer document (optional) and one line about your ideal customer and market,
-shows the personas it will play, and waits for "go". Afterwards you get `persona-results/<run>/SUMMARY.md`
-and a short digest in the chat.
+Examples: `/persona-testers:test ios`, `/persona-testers:test-devices quick open the calendar`,
+`/persona-testers:test-feature bug: tapping Evening prayer crashes the app`. Copy
+`commands/*.md` into your project's `.claude/commands/` for the short forms `/test`,
+`/test-devices` and `/test-feature`.
+
+Each shows you the plan and waits for "go". Afterwards you get `persona-results/<run>/SUMMARY.md`
+and a short digest in the chat: a list of issues for personas, a pass or fail matrix for devices,
+a verdict per platform for bugs.
 
 ## Safe on your machine
 

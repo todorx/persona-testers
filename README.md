@@ -81,9 +81,36 @@ and `/test-feature`.
 |---|---|
 | **Personas** | About 4 testers built from your customer and their market, plus 2 edge-case testers. Each tries to reach its goal and reports what got in the way. |
 | **Devices** | The same task on 6 phone settings (`quick`: 4, `full`: 8 with flaky and offline on Android). A pass or fail matrix, so you see which setting breaks what. |
-| **Feature** | One tester per platform follows your brief, then tries a few variations. For a bug report it follows the steps exactly and returns `reproduced`, `not reproduced` or `unclear` per platform. |
+| **Feature** | One tester per platform follows your brief, then tries a few variations. For a bug report it pulls out the steps, replays them one at a time and returns `reproduced`, `not reproduced` or `unclear` per platform, with how many steps it could replay. |
 
 </details>
+
+## Findings you can trust
+
+A simulated person being annoyed is not the same as a bug, so every issue says who is at fault:
+
+| Type | Meaning | In the summary |
+|---|---|---|
+| **bug** | The app is wrong whoever uses it | Counted, ranked, with the screenshots that prove it |
+| **friction** | It works, but this persona struggled | Listed apart, as questions for real users |
+| **test setup** | The tooling got in the way (keyboard, emulator) | Left out of the counts |
+
+Customer personas also answer three questions in character at the end: would you keep this app, would you pay,
+what confused you. Answers must come from what happened on screen; the summary labels them as simulated
+opinions to check with real people. Each tester also logs the screens it saw, flags when it is going in
+circles, and lists what it did not reach.
+
+**Ask them afterwards.** Once a run is done you can ask any persona a follow-up ("why did Marija stop at
+the paywall?"). The answer comes from that persona's saved run, cites the screenshots, says "I never got that
+far" when the run doesn't show it, and needs no phone. If a question needs something the run never tried,
+the lead offers to send that persona back in with it as the goal.
+
+**Bugs become tests.** Every action is logged, so a bug's path can be exported as a
+[Maestro](https://maestro.dev) flow that replays without AI:
+
+```bash
+python3 skills/persona-tester/scripts/to_maestro.py persona-results/<run>/<tester> --issues
+```
 
 ## Safe on your machine
 
@@ -123,6 +150,9 @@ persona-results/20261208-1530/
     report.md         the tester's story, issue by issue
     findings.json     machine-readable issues and score
     01.png 02.png     a screenshot after every action
+    trace.jsonl       every action taken, in order
+    coverage.json     screens seen, repeat views, actions used
+    flows/            Maestro flows for the bugs (after to_maestro.py)
 ```
 
 The skill adds the folder to `.gitignore`: screenshots can contain private data from the device.
@@ -137,17 +167,19 @@ The skill adds the folder to `.gitignore`: screenshots can contain private data 
 
 ## Limits
 
-This is an early version (0.1).
+This is an early version (0.2).
 
 - The iOS Simulator cannot throttle the network; Android typing is ASCII only; per-app language needs Android 13 or newer.
 - Some Flutter and game screens expose few controls, so the tester falls back to reading screenshots.
 - Personas encode assumptions about a market. They are shown to you first so you can correct them.
+- Simulated users generate hypotheses, not evidence. Their "would pay" answers are a prompt for real interviews.
+- Maestro flows are a starting point: check the target text and add the assertion before relying on one.
 - The model's reading of a screenshot sets the quality of the findings.
 
 ## Contributing
 
 Ideas that would help: typing non-ASCII text on Android, a network-throttling answer for iOS, comparing two
-builds, more edge-case personas, detecting React Native and Expo projects, and CI for the unit tests.
+builds, annotated screen recordings, more edge-case personas, detecting React Native and Expo projects, and CI for the unit tests.
 Open an issue before a big change. Run the tests with:
 
 ```bash
@@ -161,6 +193,14 @@ Raffalli (MIT), which runs AI personas on simulators and emulators in CI. person
 independent implementation for your own machine, with a capacity check and a customer interview
 added; its report format (`findings.json` and the severity levels) follows the same conventions.
 iOS taps and typing use [AXe](https://github.com/cameroncooke/AXe).
+
+Several ideas come from published research on LLM testing agents. The persona `traits` follow
+[PersonaTester](https://arxiv.org/html/2603.24160v1) (mindset, exploration, habit); the end-of-run
+interview follows [UXAgent](https://arxiv.org/pdf/2504.09407); replaying a bug report step by step follows
+[AdbGPT](https://arxiv.org/html/2306.01987v3); the screen memory that stops a tester going in circles is
+in the spirit of [GPTDroid](https://arxiv.org/pdf/2310.15780) and [LLM-Explorer](https://arxiv.org/html/2505.10593v1);
+and separating bugs from a simulated person's frustration answers a warning in a
+[CHI'26 workshop paper](https://ceur-ws.org/Vol-4249/paper4.pdf). These are ideas, not code: nothing is copied.
 
 ---
 

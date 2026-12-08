@@ -2,7 +2,8 @@
 """Build a run folder for the `devices` and `feature` modes of persona-fleet.
 
     make_run.py devices <run_dir> --task "..." [--platforms ios,android] [--quick | --full]
-    make_run.py feature <run_dir> --brief "..." [--bug] [--platforms ios,android]
+    make_run.py feature <run_dir> --brief "..." [--bug] [--step "..." ...] [--expected "..."] [--actual "..."]
+                        [--platforms ios,android]
 
 Writes <run_dir>/personas.json and <run_dir>/<id>/persona.json for every tester,
 and prints a JSON summary (testers, skipped settings) for the fleet to read.
@@ -91,23 +92,40 @@ def cmd_devices(a):
     print(json.dumps(summary(a.run_dir, personas, skipped), indent=2))
 
 
+def numbered(steps):
+    return " ".join("%d) %s." % (i, s.rstrip(".")) for i, s in enumerate(steps, 1))
+
+
 def cmd_feature(a):
     brief = a.brief.strip()
     if not brief:
         die("--brief is required: what should be checked?")
     plats = parse_platforms(a.platforms)
+    steps = [s.strip() for s in (a.step or []) if s.strip()]
+    expected, actual = (a.expected or "").strip(), (a.actual or "").strip()
+    detail = ""
+    if steps:
+        detail += " Steps, in order: %s" % numbered(steps)
+    if expected:
+        detail += " Expected: %s." % expected.rstrip(".")
+    if actual:
+        detail += " Reported instead: %s." % actual.rstrip(".")
     if a.bug:
-        goal = ("Reproduce this bug report exactly as written, then decide: reproduced, not_reproduced "
-                "or unclear. Report: " + brief)
+        goal = ("Reproduce this bug report, then decide: reproduced, not_reproduced or unclear. Report: " + brief + detail)
         behaviors = ["Follow the steps exactly, with no shortcuts",
                      "Do not work around or fix the bug: decide whether it happens"]
+        if steps:
+            behaviors = ["Replay the steps one at a time and note each step's result (ok, differs, missing or failed)",
+                         "If a step cannot be done as written, mark it missing, look around for at most 8 actions "
+                         "to find the intended path, then carry on",
+                         "Do not work around or fix the bug: decide whether it happens"]
     else:
-        goal = "Check this feature end to end: " + brief
+        goal = "Check this feature end to end: " + brief + detail
         behaviors = ["Follow the brief exactly first",
                      "Then try a few variations: wrong input, going back, leaving and returning"]
     personas = []
     for plat in plats:
-        personas.append({
+        persona = {
             "id": "check-%s" % plat,
             "kind": "feature",
             "mode": "bug" if a.bug else "feature",
@@ -118,7 +136,14 @@ def cmd_feature(a):
             "platform": plat,
             "device": {"form": "phone", "font_scale": 1.0, "theme": "light", "network": "normal",
                        "increase_contrast": False},
-        })
+        }
+        if steps:
+            persona["steps"] = [{"n": i, "do": s} for i, s in enumerate(steps, 1)]
+        if expected:
+            persona["expected"] = expected
+        if actual:
+            persona["actual"] = actual
+        personas.append(persona)
     write_run(a.run_dir, personas)
     print(json.dumps(summary(a.run_dir, personas, []), indent=2))
 
@@ -141,6 +166,9 @@ def main():
     f.add_argument("run_dir")
     f.add_argument("--brief", required=True)
     f.add_argument("--bug", action="store_true", help="treat the brief as a bug report to reproduce")
+    f.add_argument("--step", action="append", help="one step to reproduce (repeat for each step, in order)")
+    f.add_argument("--expected", help="what should happen")
+    f.add_argument("--actual", help="what the report says happens instead")
     f.add_argument("--platforms", default="ios,android")
     f.set_defaults(fn=cmd_feature)
 

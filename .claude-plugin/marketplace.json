@@ -11,7 +11,7 @@
       "name": "persona-testers",
       "source": "./",
       "description": "Test a mobile app on local simulators and emulators with AI personas built from your ideal customer. Capacity-aware: never starts more phones than your machine can handle.",
-      "version": "0.1.0"
+      "version": "0.2.0"
     }
   ]
 }

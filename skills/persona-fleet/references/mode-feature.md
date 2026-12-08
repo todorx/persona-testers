@@ -17,15 +17,35 @@ Decide the kind from the words:
 If the brief is too vague to act on (no starting point, no expected result), ask one question to
 fix that, not a list.
 
+## Read the steps out of a bug report
+
+A bug report is replayed best as separate steps. Before building the run, read the brief and pull out:
+
+- the **steps** to reproduce, in order, one action each ("Open the Prayers tab", "Tap Evening prayer");
+- what **should** happen (expected) and what the report says **does** happen (actual);
+- the starting state if it matters (fresh install, signed in).
+
+Use only what the report says. Do not invent steps. If you cannot find a starting point or any steps, ask
+the one question from "Ask" above.
+
+Show it back in a few short lines, which doubles as the confirmation:
+
+```
+Reading it as: 1) Open the Prayers tab  2) Tap Evening prayer
+Expected: the prayer text opens. Reported: the app closes.
+```
+
 ## Build the run
 
 ```bash
 python3 "<skill dir>/scripts/make_run.py" feature persona-results/<YYYYMMDD-HHMM> \
-  --brief "<the brief>" [--bug] --platforms ios,android
+  --brief "<the brief>" [--bug] [--step "<step 1>" --step "<step 2>" ...] \
+  [--expected "<what should happen>"] [--actual "<what the report says happens>"] --platforms ios,android
 ```
 
 One tester per available platform (a bug that reproduces on one platform only is itself a result).
-Each has `kind: "feature"` and the brief as its goal.
+Each has `kind: "feature"` and the brief as its goal. With steps, the tester replays them one at a time,
+records each step's result, and searches briefly when a step cannot be done as written.
 
 Show three lines: what will be checked, on which platforms, the time estimate (these runs are short).
 Then: **"Say go."**
@@ -34,6 +54,7 @@ Then: **"Say go."**
 
 - Feature check: pass or fail per platform, the issues, screenshots' paths.
 - Bug reproduction: the verdict per platform in one line each, with the screenshot numbers that prove
-  it, and anything extra the tester noticed on the way.
+  it, how many steps could be replayed ("4 of 5 steps; step 3 was missing"), and anything extra the
+  tester noticed on the way.
 
 Path to `SUMMARY.md`.

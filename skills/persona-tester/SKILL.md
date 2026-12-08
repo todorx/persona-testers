@@ -36,12 +36,14 @@ The persona file's `kind` says how to play it:
 |---|---|
 | `icp`, `stress` | Be the person: their patience, language and habits. Budget about 30 actions. |
 | `device` | There is no character. Do exactly the task in `goal`, with the same steps you would on any phone, and watch what the **phone settings** change: cut-off text, hidden buttons, contrast, mirrored layout, tablet layout. `goal_reached` is the headline result. Budget about 20 actions. |
-| `feature` | Follow the brief in `goal` exactly first (the happy path), then try a few variations: wrong input, going back, leaving and returning, rotating. Budget about 25 actions. If `mode` is `bug`, follow the steps exactly, do not work around the bug, and set `verdict` in `findings.json` to `reproduced`, `not_reproduced` or `unclear` (see `references/report-format.md`). |
+| `feature` | Follow the brief in `goal` exactly first (the happy path), then try a few variations: wrong input, going back, leaving and returning, rotating. Budget about 25 actions. If `mode` is `bug`, follow the steps exactly, do not work around the bug, and set `verdict` in `findings.json` to `reproduced`, `not_reproduced` or `unclear` (see "Replaying a bug report" below and `references/report-format.md`). |
 
 ## Setup (once)
 
 1. `device.py setup <platform> <id> --persona <file> --app-id <app>` applies the
-   persona's text size, dark mode, language, location and screen size.
+   persona's text size, dark mode, language, location and screen size. Use the persona file
+   **from your output folder**: that is where the tool logs every action (`trace.jsonl`) and counts
+   the screens you see (`coverage.json`).
 2. `device.py launch <platform> <id> <app> --fresh` starts the app as a brand-new
    user. Use `--fresh` only if the fleet told you the device is yours. If not, leave it out.
 3. Take the first screenshot (below).
@@ -58,9 +60,16 @@ Repeat: **look, decide, act, look.**
 - **Act, one thing at a time:** `tap X Y` (`--long` for press and hold), `swipe`,
   `scroll down|up`, `type "text"` (tap the field first), `key back|home|enter|backspace`.
 - Look at a fresh screenshot after **every** action, before the next one.
+- Each screenshot ends with a `coverage:` line: `new screen (#4)` or `seen before (first in shot 03,
+  visit 3)`, and how many actions you have used. **If you keep landing on the same screen, you are going in
+  circles:** stop repeating, try a different control, a different tab, or call that path blocked and
+  report it. When it says the budget is reached, finish up.
 
 Play the persona honestly: their patience, their skills, their language, what they
-want (`goal`) and how they behave (`behaviors`). A blocked step is a finding, not
+want (`goal`) and how they behave (`behaviors`). If the persona has `traits`, let them steer **how** you
+test: `mindset` is why you poke at things, `exploration` is how you move through the app, `habit` is how your
+hands behave (a one-handed thumb user never uses a control at the far top corner without noticing it is hard
+to reach). Two personas on the same app should leave different footprints. A blocked step is a finding, not
 the end: do what a real person would, changing one thing at a time (another value,
 scroll, go back, another button) until you get through or give up like they would.
 
@@ -69,6 +78,19 @@ only if the app crashes twice, or four different attempts at the same step all f
 
 Before you report "this setting does nothing", leave the screen and open it again:
 many apps only read settings when a screen opens.
+
+## Replaying a bug report
+
+When `mode` is `bug` and the persona has `steps`, replay them like a careful tester:
+
+1. Do **one step at a time**, then look. Compare with `expected` and `actual` from the persona file.
+2. Record each step in `findings.json` under `steps`: `ok`, `differs`, `missing` (the button or screen is
+   not there) or `failed` (it broke).
+3. If a step cannot be done as written, mark it `missing`, spend **at most 8 actions** looking for the
+   intended path (a renamed button, another tab), say what you found, then carry on from there.
+4. Verdict: `reproduced` only if you saw what the report says happens (`actual`). `not_reproduced` only if
+   every step was done and the app behaved as `expected`. If any step stayed `missing` or the build clearly
+   differs, it is `unclear`: say what is missing. Cite the screenshots that prove it.
 
 ## Safety rules (never break these)
 
@@ -103,8 +125,28 @@ many apps only read settings when a screen opens.
 
 1. `device.py reset <platform> <id>` puts the phone's settings back.
 2. Write `report.md` and `findings.json` in your output folder with the Write tool.
-   Formats and severity definitions: `references/report-format.md`.
-3. Reply in three lines: persona and device, score out of 10, the single worst issue.
+   Formats and severity definitions: `references/report-format.md`. For **every** issue:
+   - say who is at fault in `cause` (`defect`, `friction`, `environment` or `unclear`), and be strict:
+     a persona being annoyed is not proof of a bug, and a typing or keyboard problem of the test tool
+     is `environment`;
+   - cite the screenshots in `screens` (a `blocker` or `major` without one will be flagged "none cited").
+3. **Debrief** (`icp` and `stress` personas only): answer as the persona, in a `debrief` object in
+   `findings.json`: would you keep this app, would you pay for it, what confused you most. Ground every answer
+   in what happened on screen and in the persona's `behaviors`. If you never saw a price, answer
+   `never_seen_a_price`. Do not invent opinions.
+4. In `report.md` list what you did **not** get to (tabs, features, screens), so a quiet report is not
+   mistaken for a clean app.
+5. Reply in three lines: persona and device, score out of 10, the single worst issue.
+
+Your actions are in `trace.jsonl`. The fleet can turn a defect's path into a replayable Maestro flow with
+`scripts/to_maestro.py` (see below).
+
+## Turning a bug into a regression test
+
+`python3 "<skill dir>/scripts/to_maestro.py" <output folder> --issues` writes `flows/full-path.yaml` and one
+flow per `defect` that cites screenshots, each stopping at the screen where the problem showed. Each flow
+ends with a TODO to assert the *expected* result, so check it before relying on it. Run one with
+`maestro test <file>` (needs the Maestro CLI, which this skill never installs).
 
 ## Known limits
 

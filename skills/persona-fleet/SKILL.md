@@ -1,6 +1,6 @@
 ---
 name: persona-fleet
-description: Test a mobile app (iOS and/or Android) on local simulators and emulators with a team of AI testers. Three modes. personas (default, /test): realistic users built from the ideal customer. devices (/test-devices): the same task across phone settings such as largest text, right-to-left, small screen, tablet, dark mode, offline. feature (/test-feature): one feature end to end, or reproduce a bug report. Checks the computer has capacity first, never starts more phones than it can handle, runs persona-tester workers in safe batches and merges the findings into one summary.
+description: Test a mobile app (iOS and/or Android) on local simulators and emulators with a team of AI testers. Three modes. personas (default, /test): realistic users built from the ideal customer. devices (/test-devices): the same task across phone settings such as largest text, right-to-left, small screen, tablet, dark mode, offline. feature (/test-feature): one feature end to end, or reproduce a bug report. Checks the computer has capacity first, never starts more phones than it can handle, runs persona-tester workers in safe batches and merges the findings into one summary. After a run it also answers follow-up questions to a persona ("why did Marija stop?") from the saved results, with no phone needed.
 ---
 
 # Persona fleet
@@ -17,6 +17,9 @@ clear summary. `<skill dir>` below means the folder that contains this SKILL.md 
 | **personas** (default) | `/test`, "test my app with personas" | Do my target customers get what they came for? | `references/mode-personas.md` |
 | **devices** | `/test-devices`, "check text sizes / languages / small screens" | Does the same task work on every phone setting? | `references/mode-devices.md` |
 | **feature** | `/test-feature`, "check this feature", "reproduce this bug" | Does this one feature work, or does this bug reproduce? | `references/mode-feature.md` |
+
+A finished run can also be questioned: "why did Marija stop?", "ask everyone what confused them".
+That is not a mode and needs no phone: follow `references/follow-up.md` and skip steps 1 to 5.
 
 Take the mode from the command that started you, or from the user's words. If it is genuinely
 unclear, ask one short question. The user's text after the command (for example `quick`, `ios`,
@@ -109,7 +112,15 @@ Tell the user progress in one line per wave ("Wave 2 of 3 done, 4 of 6 testers")
 2. `python3 "<skill dir>/scripts/merge_reports.py" persona-results/<run>` writes `SUMMARY.md`. It
    adapts to the mode: a device matrix for devices, verdicts for bug reproduction.
 3. Tell the user, in about eight lines, what the mode file says to report. Never paste whole reports.
-4. Offer the natural next step: fix the top issue, then rerun the same run to confirm.
+   Keep bugs, friction (a persona struggled but the app works) and test-setup problems apart, and say
+   when a "would they keep it or pay" answer is a simulated opinion.
+4. If there are defects with screenshots, offer once: "Turn the bugs into replayable tests?" On a yes run
+   `python3 "<skill dir>/../persona-tester/scripts/to_maestro.py" persona-results/<run>/<tester> --issues`
+   for each tester that has defects, and tell the user where the `flows/` folders are and that they run
+   with `maestro test`. Never install Maestro unasked.
+5. For personas runs, say once that they can ask any persona a follow-up question ("why did Marija stop?").
+   Answer from the saved results, as `references/follow-up.md` describes.
+6. Offer the natural next step: fix the top issue, then rerun the same run to confirm.
 
 ## Guardrails
 

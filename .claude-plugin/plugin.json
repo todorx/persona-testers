@@ -1,6 +1,6 @@
 {
   "name": "persona-testers",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Test a mobile app on local iOS Simulators and Android emulators with a fleet of AI personas built from your ideal customer. Checks your machine has capacity before it starts anything.",
   "author": {
     "name": "todorx"

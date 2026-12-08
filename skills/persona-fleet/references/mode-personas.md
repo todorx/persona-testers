@@ -28,6 +28,10 @@ the fields. Fill `{main_task}` in the stress goals with the app's main task.
   "(assumed)", keep it to behaviour that affects the app, never stereotype or demean,
   and let the user correct it. They know their market better than you do.
 - Pick a locale for each persona. It may be one the app does not support; that is a finding.
+- Give each persona **different `traits`** (mindset, exploration, habit; see persona-format.md): one
+  cautious reader, one impatient skipper, one who wanders into menus, one who leaves and returns. Six
+  copies of the same careful tester find the same bugs six times. Do not put traits in the table you
+  show: they are craft, not something the user needs to approve.
 
 Show a compact table: name, age and place, how they behave, device, platform, plus the
 time estimate. Ask: **"Fix anything that's wrong, or say go."** Take one round of corrections;
@@ -42,3 +46,7 @@ Create the run folder with `personas.json` and one `<id>/persona.json` per perso
 
 How many personas finished; the top 3 to 5 issues with who hit each; anything that **only the
 edge-case personas** found; the path to `SUMMARY.md`.
+
+Then, in two lines, what the personas said at the end (the "keep it? pay for it?" section of the
+summary): for example "3 of 4 would keep it, 1 would pay". Always call it what it is: simulated opinions
+that should be checked with real people, never a result. Mention friction notes separately from bugs.

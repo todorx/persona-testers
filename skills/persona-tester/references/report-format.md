@@ -15,10 +15,18 @@ Machine-readable. The fleet merges these into one summary, so keep titles specif
     {
       "title": "Sign-up button hidden behind the keyboard",
       "severity": "major",
+      "cause": "defect",
       "screen": "Sign-up",
       "screens": ["05", "06"]
     }
-  ]
+  ],
+  "debrief": {
+    "keep": "maybe",
+    "keep_why": "The calendar is useful, but I could not find the fasting rules.",
+    "pay": "no",
+    "pay_why": "I did not see anything worth paying for yet.",
+    "most_confusing": "The two different Settings screens"
+  }
 }
 ```
 
@@ -30,7 +38,28 @@ Machine-readable. The fleet merges these into one summary, so keep titles specif
   Use `unclear` when you could not follow the steps (a screen was missing, the build differs).
   Put the screenshot numbers that prove it in the issue's `screens`.
 - `title`: say what is wrong and where, not "UI bug". One problem per issue.
-- `screen`: the screen's name in the app. `screens`: your screenshot numbers.
+- `screen`: the screen's name in the app. `screens`: your screenshot numbers. **Every `blocker` and
+  `major` must cite at least one screenshot**: the summary shows "none cited" next to the ones that don't.
+- `cause`: **who is at fault**, one of:
+
+  | Value | Use it when |
+  |---|---|
+  | `defect` | The app is wrong whoever uses it: crash, cut-off text, dead button, wrong translation, wrong number format. |
+  | `friction` | The app works as built, but *this persona* struggled (could not find the free option, did not trust a request). A question about the design, not a bug. The summary lists these apart, as things to check with real people. |
+  | `environment` | The test setup got in the way, not the app: the keyboard would not open, a non-ASCII character could not be typed, the emulator was slow, the screen tree was empty. Left out of the counts. |
+  | `unclear` | You cannot tell. Say what you would need to find out. |
+
+  Be honest: a simulated person being annoyed is not proof of a bug. Use `defect` only for what you
+  can point at on a screenshot.
+- `debrief`: `icp` and `stress` personas only, written at the very end, in character, from what
+  actually happened and from `behaviors`. Never invent opinions the run did not give you.
+  `keep` is `yes`, `maybe` or `no`. `pay` is `yes`, `maybe`, `no` or `never_seen_a_price` (do not make up a
+  price). `keep_why` and `pay_why` are one sentence each. `most_confusing` is a few words.
+- `steps`: bug replay only. One entry per step in the persona file: `{"n": 1, "result": "ok", "screen": "03",
+  "note": ""}`. `result` is `ok` (done and the app behaved as the report expects), `differs` (done, but the
+  app behaved differently), `missing` (the button or screen is not there) or `failed` (done, and it broke).
+- `coverage`: optional. `device.py` writes `coverage.json` next to your report (screens seen, repeat views,
+  actions used) and the summary reads it. Mention anything you could not reach in `report.md`.
 
 ### Severity
 
@@ -50,4 +79,6 @@ For a person to read. Keep it short.
    what happened, what was expected, severity.
 3. **Device-specific problems** (same format): text size, small screen, dark mode,
    tablet, language, right-to-left.
-4. **In the persona's own words:** would they keep the app, and why. Two or three sentences.
+4. **In the persona's own words:** would they keep the app, and would they pay, and why. Two or three
+   sentences, the same as the `debrief`.
+5. **Not covered:** screens, tabs or features you did not get to, so nobody thinks the app is fine there.

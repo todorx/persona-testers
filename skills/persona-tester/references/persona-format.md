@@ -12,6 +12,11 @@ One JSON file per persona. `persona-fleet` writes these; you can also write one 
     "Looks for the free option before anything else",
     "Won't enter card details until she has seen real value"
   ],
+  "traits": {
+    "mindset": "skeptical",
+    "exploration": "reads everything before tapping",
+    "habit": "one-handed, thumb only"
+  },
   "assumptions": [
     "Price-sensitive market: many users avoid paid apps (assumed, user to confirm)"
   ],
@@ -36,8 +41,11 @@ One JSON file per persona. `persona-fleet` writes these; you can also write one 
 | `setting` | `device` kind only: the name of the phone setting being checked, e.g. `largest-text`. |
 | `mode` | `feature` kind only: `feature` or `bug`. |
 | `brief` | `feature` kind only: the feature description or bug report as the user wrote it. |
+| `steps` | `feature` kind only: the steps to reproduce, `[{"n": 1, "do": "Open the Prayers tab"}]`, pulled out of the brief. In `bug` mode the tester replays them one at a time. |
+| `expected`, `actual` | `feature` kind only: what should happen, and what the report says happens instead. |
 | `profile` | Who they are, in one or two sentences. Age, job, place, skills, patience. |
 | `goal` | What they are trying to do in the app. |
+| `traits` | How they test, in three short phrases (optional, `icp` and `stress` kinds). `mindset`: why they poke at things (cautious, curious, impatient, skeptical, goal-driven). `exploration`: how they move through the app (sticks to the main path, wanders into menus, reads everything first, tries to break it). `habit`: how their hands behave (one-handed, taps fast, rotates, leaves and returns, skips text). Give a group of personas **different** traits, or they will all find the same things. |
 | `behaviors` | How they act that affects the app: money, trust, patience, habits. |
 | `assumptions` | What was guessed rather than told. The fleet shows these to the user. |
 | `locale` | Language tag such as `sv-SE`, `ar-EG`, `mk-MK`. |

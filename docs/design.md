@@ -53,8 +53,39 @@ set because customer-shaped personas miss text-size, right-to-left and small-scr
 - Results are plain files (`personas.json`, per-persona `report.md` and `findings.json`,
   `SUMMARY.md`) kept in `persona-results/` and ignored by git.
 
+- **Who is at fault is part of every finding** (`cause`: defect, friction, environment, unclear). A
+  simulated user's frustration is not proof of a bug; friction is shown apart and test-setup problems
+  are not counted. Every blocker or major must cite a screenshot.
+- **Opinions are labelled as such.** Customer personas end with a short in-character debrief (keep it,
+  pay for it, what confused them). It must be grounded in what happened on screen and in the persona's
+  behaviours, and the summary calls it hypotheses for real interviews.
+- **Personas differ by `traits`** (mindset, exploration, habit), not only by profile, so a group does not
+  repeat the same exploration.
+- **The tool remembers, the model decides.** `device.py` logs every action (`trace.jsonl`) and compares each
+  screenshot with earlier ones (`coverage.json`), so the tester is told when it is going in circles and how
+  many actions are left. This is cheap, needs no extra model calls, and keeps long runs bounded.
+- **Bug reports are replayed as steps.** The lead extracts steps, expected and actual results; the tester
+  replays them one at a time, searches briefly when a step is missing, and the summary shows how many
+  steps could be replayed.
+- **A finished run can be questioned.** The lead answers a follow-up as the persona, using only the saved
+  files (persona, findings, report, coverage, trace, screenshots), cites screenshots, admits when the run
+  does not show something, and offers a new run when the question needs fresh evidence. No devices are used.
+  Inspired by being able to chat with an agent after a simulation in MiroFish (AGPL, so ideas only).
+- **A finding can become a test.** The trace converts to a Maestro flow up to the screen where the
+  problem showed. We chose Maestro because its flows are plain YAML and run without a model. The flow is
+  a draft: the expected result still has to be asserted by a person.
+
+## Prior art
+
+Device-control tools for agents already exist (agent-device, Argent, mobile-mcp, Appium MCP, Maestro MCP),
+as do research systems that explore apps with an LLM (DroidAgent, GPTDroid, LLM-Explorer) and persona-driven
+testers (PersonaTester, UXAgent, which is web-only). We did not find one that combines personas built from
+your own customer and market, a capacity check that bounds how many phones run, and one merged report.
+That combination is what this project adds; we kept our own driver rather than depend on another tool.
+
 ## Known limits
 
 - iOS cannot throttle the network; Android typing is ASCII only; per-app language needs Android 13+.
 - Apps that expose few accessibility elements (some Flutter or game views) fall back to screenshots.
 - Market behaviour inferred by the AI is an assumption and is shown for the user to correct.
+- Simulated users are good at finding what is broken and poor at predicting what people will pay for.

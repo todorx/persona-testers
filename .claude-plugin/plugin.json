@@ -1,0 +1,23 @@
+{
+  "name": "persona-testers",
+  "version": "0.1.0",
+  "description": "Test a mobile app on local iOS Simulators and Android emulators with a fleet of AI personas built from your ideal customer. Checks your machine has capacity before it starts anything.",
+  "author": {
+    "name": "todorx"
+  },
+  "license": "MIT",
+  "keywords": [
+    "testing",
+    "qa",
+    "mobile",
+    "ios",
+    "android",
+    "personas",
+    "simulator",
+    "emulator",
+    "flutter",
+    "react-native"
+  ],
+  "homepage": "https://github.com/todorx/persona-testers",
+  "repository": "https://github.com/todorx/persona-testers"
+}

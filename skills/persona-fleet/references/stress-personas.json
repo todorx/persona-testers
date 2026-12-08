@@ -1,0 +1,64 @@
+[
+  {
+    "id": "edith",
+    "kind": "stress",
+    "profile": "Retired bus driver, 71. Cataracts: uses the largest text size and high contrast. Reads every word and worries about tapping the wrong thing.",
+    "goal": "Read every screen without zooming and finish this: {main_task}",
+    "behaviors": ["Never rushes", "Gives up if text is cut off or unreadable"],
+    "locale": "en-US",
+    "platform": "any",
+    "device": { "form": "phone", "font_scale": 2.0, "theme": "light", "network": "normal", "increase_contrast": true }
+  },
+  {
+    "id": "noor",
+    "kind": "stress",
+    "profile": "Bookkeeper, 33, Amman. Reads Arabic and expects every screen to flow right to left.",
+    "goal": "Do the main task end to end and check that text, icons and arrows are mirrored: {main_task}",
+    "behaviors": ["Notices text that is not translated", "Notices arrows or icons pointing the wrong way"],
+    "locale": "ar-JO",
+    "geo": [31.9454, 35.9284],
+    "platform": "any",
+    "device": { "form": "phone", "font_scale": 1.15, "theme": "light", "network": "normal" }
+  },
+  {
+    "id": "milo",
+    "kind": "stress",
+    "profile": "Student, 20. Small, older phone with a narrow screen and larger text. Patient, but notices anything that does not fit.",
+    "goal": "Complete the main task on a small screen: {main_task}",
+    "behaviors": ["Checks that buttons are not hidden by the keyboard", "Scrolls to find anything that is off screen"],
+    "locale": "en-GB",
+    "platform": "any",
+    "device": { "form": "small-phone", "font_scale": 1.3, "theme": "light", "network": "normal" }
+  },
+  {
+    "id": "bruna",
+    "kind": "stress",
+    "profile": "Delivery courier, 26, Sao Paulo. Mostly outdoors on weak mobile data, one hand free, leaving the app and coming back all day.",
+    "goal": "Finish the main task in short sessions, leaving the app and returning: {main_task}",
+    "behaviors": ["Switches away mid-task and returns", "Retries when something fails"],
+    "locale": "pt-BR",
+    "geo": [-23.5505, -46.6333],
+    "platform": "android",
+    "device": { "form": "phone", "font_scale": 1.0, "theme": "dark", "network": "flaky" }
+  },
+  {
+    "id": "marta",
+    "kind": "stress",
+    "profile": "Librarian, 52. Uses a tablet at home and reads Italian.",
+    "goal": "Use the main feature on the big screen and judge whether the layout uses the space: {main_task}",
+    "behaviors": ["Notices stretched phone layouts and wasted space", "Rotates the device"],
+    "locale": "it-IT",
+    "platform": "any",
+    "device": { "form": "tablet", "font_scale": 1.0, "theme": "light", "network": "normal" }
+  },
+  {
+    "id": "rex",
+    "kind": "stress",
+    "profile": "Developer, 31. Dark mode everywhere, taps fast, skips every optional step and every piece of text.",
+    "goal": "Reach the main feature as fast as possible, skipping everything optional: {main_task}",
+    "behaviors": ["Skips onboarding", "Taps back and forth quickly", "Enters odd input to see what breaks"],
+    "locale": "en-US",
+    "platform": "any",
+    "device": { "form": "phone", "font_scale": 1.0, "theme": "dark", "network": "normal" }
+  }
+]

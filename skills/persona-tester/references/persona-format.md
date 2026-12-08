@@ -1,0 +1,50 @@
+# Persona file format
+
+One JSON file per persona. `persona-fleet` writes these; you can also write one by hand.
+
+```json
+{
+  "id": "marija",
+  "kind": "icp",
+  "profile": "Shop owner, 41, Skopje. Older Android phone, careful with money.",
+  "goal": "Work out what the app does and finish one task without paying.",
+  "behaviors": [
+    "Looks for the free option before anything else",
+    "Won't enter card details until she has seen real value"
+  ],
+  "assumptions": [
+    "Price-sensitive market: many users avoid paid apps (assumed, user to confirm)"
+  ],
+  "locale": "mk-MK",
+  "geo": [41.9981, 21.4254],
+  "platform": "android",
+  "device": {
+    "form": "phone",
+    "font_scale": 1.0,
+    "theme": "light",
+    "network": "normal",
+    "increase_contrast": false
+  },
+  "test_data": { "email": "marija+test@example.com" }
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `id` | Short lowercase name, used for folders. |
+| `kind` | `icp` (built from the ideal customer) or `stress` (edge-case persona). |
+| `profile` | Who they are, in one or two sentences. Age, job, place, skills, patience. |
+| `goal` | What they are trying to do in the app. |
+| `behaviors` | How they act that affects the app: money, trust, patience, habits. |
+| `assumptions` | What was guessed rather than told. The fleet shows these to the user. |
+| `locale` | Language tag such as `sv-SE`, `ar-EG`, `mk-MK`. |
+| `geo` | `[latitude, longitude]`, optional. |
+| `platform` | `ios`, `android` or `any`. |
+| `device.form` | `small-phone`, `phone` or `tablet`. |
+| `device.font_scale` | `1.0` normal, `1.3` large, `2.0` largest. |
+| `device.theme` | `light` or `dark`. |
+| `device.network` | `normal`, `slow`, `flaky` or `offline`. Android only. |
+| `device.increase_contrast` | `true` or `false`. |
+| `test_data` | Fake values the persona may type. Never real ones. |
+
+Everything except `id`, `profile` and `goal` is optional.

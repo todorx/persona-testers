@@ -34,10 +34,15 @@ only cost is your model usage. Built for apps that run in a simulator or emulato
 Then, in your app's project:
 
 ```text
-/persona-testers:test
+/persona-testers:test-init
+/persona-testers:test-personas
 ```
 
-It asks about your ideal customer, shows you the personas it will play, and waits for "go". iOS needs
+`test-init` is a one-time setup of the project: it checks your tools, records the app's ids, languages and
+screens in `.persona-testers/app.md`, keeps the results out of git, and can save your ideal customer. You can
+skip it: any other command runs it first when the project is not set up yet, then carries on with what you
+asked for. `test-personas` asks about your ideal customer, shows you the personas it will play, and waits for
+"go". iOS needs
 [AXe](https://github.com/cameroncooke/AXe) to tap and type; it asks before installing it
 (`brew install cameroncooke/axe/axe`). Android needs the SDK with `adb`, the emulator and one AVD.
 
@@ -45,7 +50,10 @@ It asks about your ideal customer, shows you the personas it will play, and wait
 <summary>What a run looks like</summary>
 
 ```text
-You:    /persona-testers:test
+You:    /persona-testers:test-personas
+Lead:   This project isn't set up yet, so I'll do the one-time setup first.
+        Found: Flutter app, iOS com.example.shop and Android com.example.shop, 2 phones at a time. Right?
+You:    ok
 Lead:   Got a document about your customers? Drop it in, or skip.
 Lead:   Who is your ideal customer, and where? One line is fine.
 You:    Small shop owners in North Macedonia, price-sensitive
@@ -61,18 +69,29 @@ Lead:   6 of 6 finished. Top issues: ...  Full summary: persona-results/20261208
 
 </details>
 
-## Three commands, three questions
+## Four commands
 
 | Command | Question it answers | It asks you |
 |---|---|---|
-| `/persona-testers:test` | Do my target customers get what they came for? | Your ideal customer and market (one line, plus an optional document) |
+| `/persona-testers:test-init` | Does the tool know this app and this machine well enough to start? (once per project) | To confirm the app's facts, and optionally your ideal customer in one line |
+| `/persona-testers:test-personas` | Do my target customers get what they came for? | Your ideal customer and market (one line, plus an optional document) |
 | `/persona-testers:test-devices` | Does one task work on every phone setting: largest text, right-to-left, small screen, tablet, dark mode, offline? | The task, in one line |
 | `/persona-testers:test-feature "<what>"` | Does this feature work end to end? Does this bug report reproduce? | Nothing beyond the brief |
 
-Examples: `/persona-testers:test ios`, `/persona-testers:test-devices quick open the calendar`,
+Examples: `/persona-testers:test-personas ios`, `/persona-testers:test-devices quick open the calendar`,
 `/persona-testers:test-feature bug: tapping Evening prayer crashes the app`.
-Copy `commands/*.md` into your project's `.claude/commands/` for the short forms `/test`, `/test-devices`
-and `/test-feature`.
+To use the short forms `/test-init`, `/test-personas`, `/test-devices` and `/test-feature` without installing
+the plugin, copy the skills and commands into a project with the sync script, and run it again after every update:
+
+```bash
+python3 scripts/sync.py --new ~/path/to/app     # first time
+python3 scripts/sync.py                         # later: every project listed in .sync-projects
+python3 scripts/sync.py --check                 # change nothing; exit 1 if a project is behind
+```
+
+It only touches its own files (the two skills and the commands, never your other skills or commands, and never
+the project's `.persona-testers/`), and it never commits. `.sync-projects` is one project path per line and is
+ignored by git.
 
 <details>
 <summary>The three modes, one by one</summary>

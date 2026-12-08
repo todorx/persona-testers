@@ -1,6 +1,6 @@
 ---
 name: persona-fleet
-description: Test a mobile app (iOS and/or Android) on local simulators and emulators with a team of AI testers. Three modes. personas (default, /test): realistic users built from the ideal customer. devices (/test-devices): the same task across phone settings such as largest text, right-to-left, small screen, tablet, dark mode, offline. feature (/test-feature): one feature end to end, or reproduce a bug report. Checks the computer has capacity first, never starts more phones than it can handle, runs persona-tester workers in safe batches and merges the findings into one summary. After a run it also answers follow-up questions to a persona ("why did Marija stop?") from the saved results, with no phone needed.
+description: Test a mobile app (iOS and/or Android) on local simulators and emulators with a team of AI testers. Four modes. init (/test-init): one-time setup of a project, run automatically before any other mode in a project that is not set up. personas (default, /test-personas): realistic users built from the ideal customer. devices (/test-devices): the same task across phone settings such as largest text, right-to-left, small screen, tablet, dark mode, offline. feature (/test-feature): one feature end to end, or reproduce a bug report. Checks the computer has capacity first, never starts more phones than it can handle, runs persona-tester workers in safe batches and merges the findings into one summary. After a run it also answers follow-up questions to a persona ("why did Marija stop?") from the saved results, with no phone needed.
 ---
 
 # Persona fleet
@@ -14,12 +14,13 @@ clear summary. `<skill dir>` below means the folder that contains this SKILL.md 
 
 | Mode | Triggered by | Question it answers | Plan step |
 |---|---|---|---|
-| **personas** (default) | `/test`, "test my app with personas" | Do my target customers get what they came for? | `references/mode-personas.md` |
+| **init** | `/test-init`, or automatically (step 0) | Does the tool know this app and this machine well enough to start? | `references/mode-init.md` |
+| **personas** (default) | `/test-personas`, "test my app with personas" | Do my target customers get what they came for? | `references/mode-personas.md` |
 | **devices** | `/test-devices`, "check text sizes / languages / small screens" | Does the same task work on every phone setting? | `references/mode-devices.md` |
 | **feature** | `/test-feature`, "check this feature", "reproduce this bug" | Does this one feature work, or does this bug reproduce? | `references/mode-feature.md` |
 
 A finished run can also be questioned: "why did Marija stop?", "ask everyone what confused them".
-That is not a mode and needs no phone: follow `references/follow-up.md` and skip steps 1 to 5.
+That is not a mode and needs no phone: follow `references/follow-up.md` and skip steps 0 to 5.
 
 Take the mode from the command that started you, or from the user's words. If it is genuinely
 unclear, ask one short question. The user's text after the command (for example `quick`, `ios`,
@@ -33,6 +34,19 @@ Keep it short. The user wants results, not plumbing.
 - Ask only what the mode file says (at most a couple of short questions), one "go" on the plan,
   and a yes/no before any install, build or download.
 - Say what you are doing in one line at a time. No tool output dumps.
+
+## 0. Is this project set up?
+
+```bash
+python3 "<skill dir>/scripts/init_project.py" status
+```
+
+If `initialized` is false and the mode is not **init** (and the user is not just asking a follow-up question
+about a finished run), **run init first**: tell the user in one line ("This project isn't set up yet, so I'll
+do the one-time setup first."), follow `references/mode-init.md`, then carry on with the mode and the
+arguments they originally gave. Do not make them type the command again. If they stop during setup, stop.
+
+A project is set up when `.persona-testers/app.md` exists. Setup is once per project, not per run.
 
 ## 1. Check the machine first (silent)
 
@@ -53,19 +67,13 @@ Read the JSON. `slots` is how many phones can run at once right now, per platfor
 
 ## 2. Find the app
 
-If `.persona-testers/app.md` exists in the project, read it and trust it: it holds the app ids,
-build commands and main screens, so you do not need to rediscover them.
+Read `.persona-testers/app.md` and trust it: it holds the app ids, the languages, the main screens and the
+build commands (init wrote it). The user may have edited it; their version wins.
 
-Otherwise look at the current project: Flutter (`pubspec.yaml`), React Native or Expo
-(`package.json`), native (`*.xcodeproj`, `build.gradle`), and so on. Work out:
+Which platforms to run: the ones the user named, else both if the machine allows.
 
-- which platforms it targets (default: both if the machine allows, or the ones the user named),
-- the app id: Android `applicationId` in `android/app/build.gradle(.kts)`, iOS
-  `PRODUCT_BUNDLE_IDENTIFIER` in `ios/**/project.pbxproj`,
-- how to build it for a simulator or emulator: use the project's own documented command
-  (README, CLAUDE.md). Flutter: `flutter build apk --debug` and `flutter build ios --simulator --debug`.
-
-If a recent build exists, offer to use it. If a build is needed, ask once, then build.
+If a recent build exists (init lists them, with dates; compare with the last commit), offer to use it. If a
+build is needed, ask once, then build with the command in `app.md`.
 
 ## 3. Plan the run (mode-specific)
 

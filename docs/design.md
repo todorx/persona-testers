@@ -9,10 +9,11 @@ not written: AI personas explore the app on real simulators and emulators.
 ## Goals
 
 - Two skills: a **worker** (one tester, one phone) and a **fleet** (many testers, safely).
-- Three modes of the fleet, one command each, because they answer different questions: **personas**
-  (`/test`: do my customers get what they came for?), **devices** (`/test-devices`: does one task
+- Three test modes of the fleet, one command each, because they answer different questions: **personas**
+  (`/test-personas`: do my customers get what they came for?), **devices** (`/test-devices`: does one task
   work on every phone setting?) and **feature** (`/test-feature`: does this feature work, does this
-  bug reproduce?). The modes share the worker, the capacity check and the summary.
+  bug reproduce?). The modes share the worker, the capacity check and the summary. A fourth, **init**
+  (`/test-init`), sets a project up once.
 - **Never crash the user's computer.** Measure capacity before booting anything; never
   run more phones than the measurement allows; never download or install without asking.
 - Personas come from the user's **ideal customer** and their market, plus a fixed set of
@@ -85,6 +86,13 @@ set because customer-shaped personas miss text-size, right-to-left and small-scr
 - **A finding can become a test.** The trace converts to a Maestro flow up to the screen where the
   problem showed. We chose Maestro because its flows are plain YAML and run without a model. The flow is
   a draft: the expected result still has to be asserted by a person.
+- **Setup is one command, and the others cannot skip it.** `/test-init` checks the tools, records the app's
+  facts in `.persona-testers/app.md` and keeps `persona-results/` out of git. Every other mode starts with a
+  gate in the fleet skill (not in each command file, so plugin and copied commands behave the same): if
+  `app.md` is missing it runs init first and then carries on with what the user asked for. `app.md` is the
+  marker because the fleet already trusted it, so a project that has one needs no migration. The facts that
+  files can state (ids, versions, languages, existing builds, the gitignore line) come from a tested script;
+  the model only adds what needs reading (who the app is for, accounts, payments).
 
 ## Prior art
 

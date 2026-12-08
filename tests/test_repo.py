@@ -42,17 +42,31 @@ class Layout(unittest.TestCase):
 
     def test_commands_have_descriptions_and_name_a_mode(self):
         names = sorted(os.path.basename(f)[:-3] for f in glob.glob(os.path.join(ROOT, "commands", "*.md")))
-        self.assertEqual(names, ["test", "test-devices", "test-feature"])
-        for name, mode in (("test", "personas"), ("test-devices", "devices"), ("test-feature", "feature")):
+        self.assertEqual(names, ["test-devices", "test-feature", "test-init", "test-personas"])
+        for name, mode in (("test-init", "init"), ("test-personas", "personas"), ("test-devices", "devices"),
+                           ("test-feature", "feature")):
             path = os.path.join(ROOT, "commands", name + ".md")
             self.assertIn("description", frontmatter(path))
             self.assertIn("**%s** mode" % mode, read(path))
 
     def test_every_mode_has_a_reference_file(self):
         text = read(os.path.join(ROOT, "skills", "persona-fleet", "SKILL.md"))
-        for mode in ("personas", "devices", "feature"):
+        for mode in ("init", "personas", "devices", "feature"):
             self.assertTrue(os.path.exists(os.path.join(ROOT, "skills", "persona-fleet", "references", "mode-%s.md" % mode)))
             self.assertIn("references/mode-%s.md" % mode, text)
+
+    def test_every_mode_runs_behind_the_setup_gate(self):
+        text = read(os.path.join(ROOT, "skills", "persona-fleet", "SKILL.md"))
+        gate = text.index("## 0. Is this project set up?")
+        self.assertLess(gate, text.index("## 1. Check the machine first"))
+        self.assertIn("init_project.py", text[gate:text.index("## 1. Check the machine first")])
+        self.assertIn("run init first", text[gate:])
+        self.assertIn("original", text[gate:text.index("## 1. Check the machine first")])   # keeps what they asked for
+        # the old short name is gone from the docs the model reads
+        for path in glob.glob(os.path.join(ROOT, "skills", "persona-fleet", "**", "*.md"), recursive=True) + \
+                [os.path.join(ROOT, "README.md")]:
+            self.assertNotRegex(read(path), r"/test\b(?!-)", "%s still mentions /test" % path)
+            self.assertNotIn("persona-testers:test`", read(path))
 
     def test_device_matrix_is_valid(self):
         data = load(os.path.join(ROOT, "skills", "persona-fleet", "references", "device-matrix.json"))

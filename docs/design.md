@@ -8,7 +8,11 @@ not written: AI personas explore the app on real simulators and emulators.
 
 ## Goals
 
-- Two skills: a **worker** (one persona, one phone) and a **fleet** (many personas, safely).
+- Two skills: a **worker** (one tester, one phone) and a **fleet** (many testers, safely).
+- Three modes of the fleet, one command each, because they answer different questions: **personas**
+  (`/test`: do my customers get what they came for?), **devices** (`/test-devices`: does one task
+  work on every phone setting?) and **feature** (`/test-feature`: does this feature work, does this
+  bug reproduce?). The modes share the worker, the capacity check and the summary.
 - **Never crash the user's computer.** Measure capacity before booting anything; never
   run more phones than the measurement allows; never download or install without asking.
 - Personas come from the user's **ideal customer** and their market, plus a fixed set of
@@ -37,6 +41,8 @@ set because customer-shaped personas miss text-size, right-to-left and small-scr
 
 - One repo that is both a Claude Code plugin and a marketplace, so it installs with
   `/plugin marketplace add` and its skill folders can also be copied by hand.
+- Modes are thin: a command picks the mode, a mode file plans the run, `make_run.py` builds the
+  deterministic runs (device matrix, feature checks). Only the personas mode needs creative drafting.
 - **One driver tool** (`device.py`) with identical commands for iOS (`xcrun simctl` and AXe) and
   Android (`adb`), so the worker prompt is platform-agnostic.
 - **Personas are data, devices are a pool.** 30 personas can queue through 2 devices; a device is

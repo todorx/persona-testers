@@ -32,7 +32,10 @@ One JSON file per persona. `persona-fleet` writes these; you can also write one 
 | Field | Meaning |
 |---|---|
 | `id` | Short lowercase name, used for folders. |
-| `kind` | `icp` (built from the ideal customer) or `stress` (edge-case persona). |
+| `kind` | `icp` (built from the ideal customer), `stress` (edge-case persona), `device` (neutral checker for one phone setting) or `feature` (neutral checker for one feature or bug report). |
+| `setting` | `device` kind only: the name of the phone setting being checked, e.g. `largest-text`. |
+| `mode` | `feature` kind only: `feature` or `bug`. |
+| `brief` | `feature` kind only: the feature description or bug report as the user wrote it. |
 | `profile` | Who they are, in one or two sentences. Age, job, place, skills, patience. |
 | `goal` | What they are trying to do in the app. |
 | `behaviors` | How they act that affects the app: money, trust, patience, habits. |

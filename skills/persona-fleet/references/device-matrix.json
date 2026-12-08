@@ -1,0 +1,53 @@
+[
+  {
+    "id": "baseline",
+    "label": "Normal phone, default settings",
+    "sets": ["standard", "quick", "full"],
+    "device": { "form": "phone", "font_scale": 1.0, "theme": "light", "network": "normal", "increase_contrast": false }
+  },
+  {
+    "id": "largest-text",
+    "label": "Largest text size with high contrast",
+    "sets": ["standard", "quick", "full"],
+    "device": { "form": "phone", "font_scale": 2.0, "theme": "light", "network": "normal", "increase_contrast": true }
+  },
+  {
+    "id": "small-screen",
+    "label": "Small, narrow phone with larger text",
+    "sets": ["standard", "quick", "full"],
+    "device": { "form": "small-phone", "font_scale": 1.3, "theme": "light", "network": "normal", "increase_contrast": false }
+  },
+  {
+    "id": "right-to-left",
+    "label": "Arabic language, right-to-left layout",
+    "sets": ["standard", "quick", "full"],
+    "locale": "ar-EG",
+    "device": { "form": "phone", "font_scale": 1.0, "theme": "light", "network": "normal", "increase_contrast": false }
+  },
+  {
+    "id": "dark-mode",
+    "label": "Dark mode",
+    "sets": ["standard", "full"],
+    "device": { "form": "phone", "font_scale": 1.0, "theme": "dark", "network": "normal", "increase_contrast": false }
+  },
+  {
+    "id": "tablet",
+    "label": "Tablet",
+    "sets": ["standard", "full"],
+    "device": { "form": "tablet", "font_scale": 1.0, "theme": "light", "network": "normal", "increase_contrast": false }
+  },
+  {
+    "id": "flaky-network",
+    "label": "Weak, flaky connection (Android only)",
+    "sets": ["full"],
+    "platforms": ["android"],
+    "device": { "form": "phone", "font_scale": 1.0, "theme": "light", "network": "flaky", "increase_contrast": false }
+  },
+  {
+    "id": "offline",
+    "label": "No connection (Android only)",
+    "sets": ["full"],
+    "platforms": ["android"],
+    "device": { "form": "phone", "font_scale": 1.0, "theme": "light", "network": "offline", "increase_contrast": false }
+  }
+]

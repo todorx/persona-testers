@@ -63,5 +63,37 @@ class MergeTest(unittest.TestCase):
             self.assertIn("| blocker |", md)  # "critical" maps to blocker
 
 
+    def test_device_matrix_section(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/personas.json", [
+                {"id": "baseline-ios", "kind": "device", "setting": "baseline", "platform": "ios"},
+                {"id": "largest-text-ios", "kind": "device", "setting": "largest-text", "platform": "ios"},
+            ])
+            write(run + "/baseline-ios/findings.json", {"score": 9, "goal_reached": True, "issues": []})
+            write(run + "/largest-text-ios/findings.json", {"score": 4, "goal_reached": False, "issues": [
+                {"title": "Save button cut off at largest text", "severity": "major", "screen": "Edit"},
+                {"title": "Heading overlaps icon", "severity": "minor", "screen": "Edit"}]})
+            out, md = self.run_merge(run)
+            self.assertIn("## Device matrix", md)
+            self.assertIn("| baseline | ios |", md)
+            self.assertIn("| largest-text | ios |  | FAIL | 2 | Save button cut off at largest text |", md)
+            self.assertIn("phone settings", md)
+
+    def test_bug_verdict_section(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/personas.json", [
+                {"id": "check-ios", "kind": "feature", "platform": "ios"},
+                {"id": "check-android", "kind": "feature", "platform": "android"},
+            ])
+            write(run + "/check-ios/findings.json", {"score": 2, "verdict": "reproduced", "issues": [
+                {"title": "App crashes on Evening prayer", "severity": "blocker", "screen": "Prayers", "screens": ["04", "05"]}]})
+            write(run + "/check-android/findings.json", {"score": 8, "verdict": "not_reproduced", "issues": []})
+            out, md = self.run_merge(run)
+            self.assertIn("## Bug reproduction", md)
+            self.assertIn("| check-ios | ios | REPRODUCED | App crashes on Evening prayer (screens 04, 05) |", md)
+            self.assertIn("| check-android | android | not reproduced |", md)
+            self.assertIn("verdict check-ios: REPRODUCED", out)
+
+
 if __name__ == "__main__":
     unittest.main()

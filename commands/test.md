@@ -1,8 +1,8 @@
 ---
-description: Test this project's mobile app on phones with a fleet of realistic user personas
-argument-hint: "[ios|android|both] [how many personas]"
+description: Test this project's mobile app on phones with AI personas built from your ideal customer
+argument-hint: "[ios|android] [how many personas]"
 ---
 
-Use the `persona-fleet` skill to test the mobile app in the current project.
+Use the `persona-fleet` skill in **personas** mode to test the mobile app in the current project.
 
 User arguments (may be empty): $ARGUMENTS

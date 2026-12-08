@@ -50,8 +50,19 @@ set because customer-shaped personas miss text-size, right-to-left and small-scr
 - Capacity is computed from available RAM (not total), swap and memory pressure, CPU cores, and
   the real size of emulators already running. The verdict is binding.
 - Workers use test data only and stop before payments or other irreversible steps.
-- Results are plain files (`personas.json`, per-persona `report.md` and `findings.json`,
-  `SUMMARY.md`) kept in `persona-results/` and ignored by git.
+- Results are plain files (`personas.json`, per-persona `findings.json` and `report.md`,
+  `SUMMARY.md`) kept in `persona-results/` and ignored by git. `findings.json` is the source of truth:
+  workers in a restricted harness cannot always write `report.md`, so the merge makes it from the findings
+  (marked as generated, and never overwriting one a tester wrote).
+- **Duplicates are merged by word overlap, conservatively.** Titles are reduced to stems and a few
+  synonyms (cut off = clipped), and an issue joins a group when it is similar enough to the group's members
+  on average (so a chain of loosely related titles cannot become one issue) and shares at least two words.
+  On 50 real titles from an 8-tester run, hand-labelled, this cut 47 rows to 33 with no wrong merge; the
+  threshold sits in the band where precision stayed at 100%. Merging two different problems hides one, which
+  is worse than leaving a duplicate, so a merged row lists how the others worded it.
+- **`--fresh` really means fresh.** On iOS the simulator's preferences daemon keeps old values in memory
+  after the app's files are deleted, so it is restarted too; on Android clearing the app also drops the
+  per-app language `setup` gave it, so the language is applied again.
 
 - **Who is at fault is part of every finding** (`cause`: defect, friction, environment, unclear). A
   simulated user's frustration is not proof of a bug; friction is shown apart and test-setup problems

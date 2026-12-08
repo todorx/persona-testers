@@ -513,6 +513,9 @@ def a_key(a):
 def a_launch(a):
     if a.fresh:
         adb(a.id, "shell", "pm", "clear", a.app, check=False)
+        st = load_state("android", a.id)  # clearing the app also drops the language `setup` gave it
+        if st.get("locale") and st.get("saved", {}).get("locale"):
+            adb(a.id, "shell", "cmd", "locale", "set-app-locales", a.app, "--locales", st["locale"], check=False)
     adb(a.id, "shell", "am", "force-stop", a.app, check=False)
     out = adb(a.id, "shell", "monkey", "-p", a.app, "-c", "android.intent.category.LAUNCHER", "1", check=False)
     if "No activities found" in out or "monkey aborted" in out.lower():
@@ -567,6 +570,7 @@ def a_setup(a, persona):
         if sdk >= 33:
             adb(a.id, "shell", "cmd", "locale", "set-app-locales", a.app_id, "--locales", loc, check=False)
             saved["locale"] = True
+            st["locale"] = loc
         else:
             print("note: app language needs Android 13+; this device is API %d, so the locale was NOT applied." % sdk)
     save_state("android", a.id, st)
@@ -706,6 +710,13 @@ def i_key(a):
         axe(a.id, "swipe", "--start-x", 2, "--start-y", h / 2, "--end-x", w * .7, "--end-y", h / 2, "--duration", 0.3)
 
 
+def i_restart_prefs(udid):
+    """Deleting an app's files is not enough on the simulator: its preferences daemon keeps the old
+    values in memory, so a "fresh" app could still think the welcome screens were already done."""
+    simctl("spawn", udid, "launchctl", "kickstart", "-k", "system/com.apple.cfprefsd.xpc.daemon", check=False)
+    time.sleep(1.5)
+
+
 def i_launch(a):
     st = load_state("ios", a.id)
     simctl("terminate", a.id, a.app, check=False)
@@ -713,7 +724,15 @@ def i_launch(a):
         path = simctl("get_app_container", a.id, a.app, "data", check=False)
         if path and os.path.isdir(path):
             for name in os.listdir(path):
-                shutil.rmtree(os.path.join(path, name), ignore_errors=True)
+                item = os.path.join(path, name)
+                if os.path.isdir(item) and not os.path.islink(item):
+                    shutil.rmtree(item, ignore_errors=True)
+                else:
+                    try:
+                        os.remove(item)
+                    except OSError:
+                        pass
+        i_restart_prefs(a.id)
     simctl("launch", a.id, a.app, *st.get("launch_args", []))
 
 

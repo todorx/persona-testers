@@ -124,8 +124,10 @@ When `mode` is `bug` and the persona has `steps`, replay them like a careful tes
 ## Finish (always, even after a crash)
 
 1. `device.py reset <platform> <id>` puts the phone's settings back.
-2. Write `report.md` and `findings.json` in your output folder with the Write tool.
-   Formats and severity definitions: `references/report-format.md`. For **every** issue:
+2. Write `findings.json` in your output folder (with the Write tool, or in your reply if you cannot write
+   files; then the lead saves it). It is the file that counts: the fleet builds the summary and, when you did
+   not write a `report.md`, your report from it. Formats and severity definitions:
+   `references/report-format.md`. For **every** issue:
    - say who is at fault in `cause` (`defect`, `friction`, `environment` or `unclear`), and be strict:
      a persona being annoyed is not proof of a bug, and a typing or keyboard problem of the test tool
      is `environment`;
@@ -134,8 +136,8 @@ When `mode` is `bug` and the persona has `steps`, replay them like a careful tes
    `findings.json`: would you keep this app, would you pay for it, what confused you most. Ground every answer
    in what happened on screen and in the persona's `behaviors`. If you never saw a price, answer
    `never_seen_a_price`. Do not invent opinions.
-4. In `report.md` list what you did **not** get to (tabs, features, screens), so a quiet report is not
-   mistaken for a clean app.
+4. List what you did **not** get to (tabs, features, screens) in `not_covered` in `findings.json`, so a
+   quiet report is not mistaken for a clean app. Writing a `report.md` of your own is optional.
 5. Reply in three lines: persona and device, score out of 10, the single worst issue.
 
 Your actions are in `trace.jsonl`. The fleet can turn a defect's path into a replayable Maestro flow with

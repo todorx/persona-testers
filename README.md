@@ -61,6 +61,14 @@ builds or downloads without asking, and it only shuts down devices it started it
 python3 -m unittest discover -s tests
 ```
 
+## Acknowledgements
+
+Inspired by [mobile-agent-testers](https://github.com/pierridotite/mobile-agent-testers) by Pierre
+Raffalli (MIT), which runs AI personas on simulators and emulators in CI. persona-testers is an
+independent implementation for your own machine, with a capacity check and a customer interview
+added; its report format (`findings.json` and the severity levels) follows the same conventions.
+iOS taps and typing use [AXe](https://github.com/cameroncooke/AXe).
+
 ## License
 
 MIT

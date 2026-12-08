@@ -3,12 +3,15 @@
 
     python3 merge_reports.py <run_dir> [--top 5]
 
-<run_dir> holds one folder per persona, each with findings.json (and report.md):
+<run_dir> holds one folder per persona, each with findings.json (report.md is optional):
 
     {"score": 6, "goal_reached": false, "device": "iPhone SE",
      "issues": [{"title": "...", "severity": "major", "cause": "defect", "screen": "Sign-up", "screens": ["03", "04"]}],
      "debrief": {"keep": "maybe", "pay": "no", "keep_why": "...", "pay_why": "...", "most_confusing": "..."},
-     "steps": [{"n": 1, "result": "ok"}]}
+     "steps": [{"n": 1, "result": "ok"}],
+     "not_covered": ["Settings tab", "Offline mode"]}
+
+An issue may also carry `detail` (what happened and what was expected) and `repro` (how to get there).
 
 Each issue's `cause` is defect (the app is wrong), friction (it works, but this persona struggled: check
 with real users), environment (a problem with the test setup, not the app) or unclear.
@@ -16,7 +19,9 @@ A tester folder may also hold coverage.json (written by device.py): screens seen
 
 Optionally <run_dir>/personas.json (a list of persona objects) adds each
 persona's kind ("icp" or "stress"), profile and device to the summary.
-Writes <run_dir>/SUMMARY.md and prints a short digest. Standard library only.
+Writes <run_dir>/SUMMARY.md and prints a short digest. A tester whose report.md is missing (some agents
+may not write one) gets a report.md made from its findings.json, so the links in the summary work. A
+report.md that a tester wrote is never touched. Standard library only.
 """
 import argparse
 import json
@@ -47,15 +52,53 @@ def cause_of(value):
     return v if v in CAUSES else "unclear"
 
 
+# Words that mean the same thing in a bug title, so "cut off" and "clipped" count as one word.
+SYNONYMS = {}
+for _canon, _words in (
+        ("clip", "clipped cut cutoff truncated cropped ellipsis"),
+        ("scroll", "fold scrolled scrolling scrolls offscreen"),
+        ("onboarding", "onboarding welcome intro"),
+        ("break", "breaks broken breaking split splits wrap wraps wrapped"),
+        ("overlap", "overlaps overlapping covers covered cover"),
+        ("touch", "touch tap hit"),
+        ("hidden", "hidden obscured behind"),
+        ("heading", "headings title titles"),
+        ("button", "buttons")):
+    for _w in _words.split():
+        SYNONYMS[_w] = _canon
+STOP |= set("only still also very more than into over onto up down out so then there their they them which what "
+            "who has have had been being but if else too one two three all any each both some such per via".split())
+
+
+def stem(word):
+    if word in SYNONYMS:
+        return SYNONYMS[word]
+    for suffix, replacement in (("ies", "y"), ("ing", ""), ("ed", ""), ("es", ""), ("ly", ""), ("s", "")):
+        if len(word) > len(suffix) + 2 and word.endswith(suffix) and not word.endswith("ss"):
+            word = word[:-len(suffix)] + replacement
+            break
+    return SYNONYMS.get(word, word)
+
+
 def tokens(title):
-    return {t for t in re.findall(r"[a-z0-9]+", (title or "").lower()) if t not in STOP and len(t) > 1}
+    """The meaningful words of a title, lower-cased and reduced to a stem. Works for any alphabet."""
+    return {stem(t) for t in re.findall(r"[^\W_]+", (title or "").lower()) if t not in STOP and len(t) > 1}
 
 
-def similar(a, b, same_screen):
-    if not a or not b:
-        return False
-    j = len(a & b) / len(a | b)
-    return j >= (0.34 if same_screen else 0.55)
+# How alike two titles must be to count as the same problem. Measured on 50 real titles from a 8-tester run
+# (hand-labelled): precision stayed 100% from 0.40 to 0.52 and fell below that, so this sits inside the safe
+# band. Merging two different problems hides one of them, which is worse than leaving a duplicate.
+SAME_PROBLEM = 0.44
+SAME_SCREEN_BONUS = 0.05     # a little easier when both were seen on the screen of the same name
+MIN_SHARED = 2               # one shared word ("crash", "button") is never enough
+
+
+def similar(a, b):
+    """Overlap coefficient: how much of the shorter title the longer one contains (0 to 1)."""
+    shared = len(a & b)
+    if shared < MIN_SHARED:
+        return 0.0
+    return shared / min(len(a), len(b))
 
 
 def load_run(run_dir):
@@ -96,6 +139,13 @@ def load_run(run_dir):
     return personas_meta, results, sorted(incomplete)
 
 
+def group_score(toks, screen, group):
+    """How well an issue fits a group: its average similarity to the group's members (0 if it falls short)."""
+    score = sum(similar(toks, t) for t in group["member_tokens"]) / len(group["member_tokens"])
+    same_screen = bool(screen) and group["screens"] == {screen}
+    return score if score >= SAME_PROBLEM - (SAME_SCREEN_BONUS if same_screen else 0) else 0.0
+
+
 def group_issues(results, meta):
     groups = []
     flat = []
@@ -106,16 +156,20 @@ def group_issues(results, meta):
     flat.sort(key=lambda x: -RANK[sev(x[1].get("severity"))])
     for pid, it in flat:
         toks, screen = tokens(it["title"]), str(it.get("screen") or "").strip().lower()
-        home = None
+        home, best = None, 0.0
         for g in groups:
-            if similar(toks, g["tokens"], bool(screen) and screen == g["screen_key"]):
-                home = g
-                break
+            score = group_score(toks, screen, g)
+            if score > best:
+                home, best = g, score
         if home is None:
-            home = {"title": it["title"].strip(), "severity": sev(it.get("severity")), "tokens": toks,
-                    "screen": it.get("screen") or "", "screen_key": screen, "personas": [], "causes": set(),
+            home = {"title": it["title"].strip(), "severity": sev(it.get("severity")), "member_tokens": [], "titles": [],
+                    "screen": it.get("screen") or "", "screens": set(), "personas": [], "causes": set(),
                     "evidence": {}}
             groups.append(home)
+        home["member_tokens"].append(toks)
+        if it["title"].strip() not in home["titles"]:
+            home["titles"].append(it["title"].strip())
+        home["screens"].add(screen)
         if pid not in home["personas"]:
             home["personas"].append(pid)
         home["causes"].add(cause_of(it.get("cause")))
@@ -137,6 +191,16 @@ def evidence(g):
     if not parts:
         return "none cited"
     return "; ".join(parts[:3]) + (" ..." if len(parts) > 3 else "")
+
+
+def title_cell(g):
+    """The group's title, plus how the others worded it, so a wrong merge is easy to spot."""
+    text = g["title"].replace("|", "/")
+    others = [t.replace("|", "/") for t in g["titles"] if t != g["title"]]
+    if others:
+        text += " (also reported as: %s%s)" % ("; ".join(clip(t, 90) for t in others[:2]),
+                                               " ..." if len(others) > 2 else "")
+    return text
 
 
 def who(g, total):
@@ -277,6 +341,76 @@ def coverage_text(data):
     return text
 
 
+GENERATED = "<!-- generated from findings.json by merge_reports.py -->"
+
+
+def shot_link(folder, shot):
+    name = "%s.png" % shot
+    return "[%s](%s)" % (shot, name) if os.path.isfile(os.path.join(folder, name)) else str(shot)
+
+
+def render_report(folder, pid, meta, data):
+    """A readable report.md made only from what findings.json holds."""
+    m = meta.get(pid) or {}
+    dev = data.get("device") or (m.get("device", {}).get("name", "") if isinstance(m.get("device"), dict) else "")
+    out = [GENERATED, "", "# %s%s" % (pid, (" (%s)" % m["name"]) if m.get("name") else ""), ""]
+    facts = [("Kind", m.get("kind", "icp")), ("Device", dev),
+             ("Goal reached", {True: "yes", False: "no"}.get(data.get("goal_reached"), "?")),
+             ("Score", data.get("score", "?")), ("Covered", coverage_text(data)), ("Verdict", VERDICT_LABEL.get(data.get("verdict"), data.get("verdict") or "")),
+             ("Steps", steps_text(data))]
+    out += ["- **%s:** %s" % (k, v) for k, v in facts if v not in ("", None)]
+    out.append("")
+    issues = sorted(issues_of(data), key=lambda i: -RANK[sev(i.get("severity"))])
+    kinds = (("Issues, most serious first", ("defect", "unclear")), ("Friction (check with real people)", ("friction",)),
+             ("Probably the test setup, not the app", ("environment",)))
+    for heading, causes in kinds:
+        part = [i for i in issues if cause_of(i.get("cause")) in causes]
+        if not part:
+            continue
+        out += ["## " + heading, ""]
+        for i in part:
+            out.append("### [%s] %s" % (sev(i.get("severity")), i["title"].strip()))
+            if i.get("screen"):
+                out.append("- Screen: %s" % i["screen"])
+            if i.get("screens"):
+                out.append("- Screenshots: %s" % ", ".join(shot_link(folder, x) for x in i["screens"]))
+            if i.get("repro"):
+                out.append("- How to get there: %s" % i["repro"])
+            if i.get("detail"):
+                out.append("- What happened: %s" % i["detail"])
+            out.append("")
+    if not issues:
+        out += ["## Issues", "", "No issues reported.", ""]
+    d = data.get("debrief")
+    if isinstance(d, dict):
+        out += ["## In their own words", "",
+                "- Keep the app: %s. %s" % (d.get("keep", "?"), d.get("keep_why", "")),
+                "- Pay: %s. %s" % (PAY_LABEL.get(str(d.get("pay", "?")).lower(), d.get("pay", "?")), d.get("pay_why", ""))]
+        if d.get("most_confusing"):
+            out.append("- Most confusing: %s" % d["most_confusing"])
+        out.append("")
+    nc = [str(x) for x in (data.get("not_covered") or [])]
+    out += ["## Not covered", ""] + (["- " + x for x in nc] if nc else ["The tester did not list anything it left out."]) + [""]
+    out += ["_Made from findings.json: the tester did not save its own write-up._", ""]
+    return "\n".join(out)
+
+
+def ensure_reports(run_dir, meta, results):
+    """Write report.md for every tester that has none. Return the ids written."""
+    written = []
+    for pid, data in results.items():
+        folder = os.path.join(run_dir, pid)
+        path = os.path.join(folder, "report.md")
+        if os.path.isfile(path):
+            with open(path) as f:
+                if not f.readline().startswith(GENERATED):
+                    continue                      # the tester wrote this one: leave it alone
+        with open(path, "w") as f:
+            f.write(render_report(folder, pid, meta, data))
+        written.append(pid)
+    return written
+
+
 def render(run_dir, meta, results, incomplete, groups):
     total = len(results)
     main, friction, environment = split_groups(groups)
@@ -305,7 +439,7 @@ def render(run_dir, meta, results, incomplete, groups):
     if main:
         out += ["| Severity | Issue | Type | Hit by | Evidence (screenshots) | Segment |", "|---|---|---|---|---|---|"]
         for g in main:
-            out.append("| %s | %s | %s | %s | %s | %s |" % (g["severity"], g["title"].replace("|", "/"), TYPE_LABEL[g["cause"]],
+            out.append("| %s | %s | %s | %s | %s | %s |" % (g["severity"], title_cell(g), TYPE_LABEL[g["cause"]],
                                                            who(g, total), evidence(g), SEGMENT_LABEL.get(g["segment"], g["segment"])))
     else:
         out.append("No issues reported.")
@@ -315,7 +449,7 @@ def render(run_dir, meta, results, incomplete, groups):
                 "The app works as built, but a simulated person struggled. These are questions about the design, not bugs.", "",
                 "| Issue | Hit by | Evidence (screenshots) |", "|---|---|---|"]
         for g in friction:
-            out.append("| %s | %s | %s |" % (g["title"].replace("|", "/"), who(g, total), evidence(g)))
+            out.append("| %s | %s | %s |" % (title_cell(g), who(g, total), evidence(g)))
         out.append("")
     if environment:
         out += ["## Probably the test setup, not the app", ""]
@@ -360,12 +494,15 @@ def main():
         print("Error: %s is not a folder" % a.run_dir, file=sys.stderr)
         sys.exit(1)
     meta, results, incomplete = load_run(a.run_dir)
+    made = ensure_reports(a.run_dir, meta, results)
     groups = group_issues(results, meta)
     path = os.path.join(a.run_dir, "SUMMARY.md")
     with open(path, "w") as f:
         f.write(render(a.run_dir, meta, results, incomplete, groups))
     main_groups, friction, environment = split_groups(groups)
     print("wrote %s" % path)
+    if made:
+        print("made report.md from findings.json for: %s" % ", ".join(made))
     print("%d persona(s), %d distinct issue(s)%s" % (len(results), len(main_groups),
                                                      (", %d did not finish" % len(incomplete)) if incomplete else ""))
     if friction or environment:

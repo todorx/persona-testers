@@ -115,7 +115,7 @@ class MergeTest(unittest.TestCase):
             out, md = self.run_merge(run)
             self.assertIn("2 persona(s), 1 distinct issue(s)", out)  # only the bug is counted
             self.assertIn("1 friction note(s) and 1 test-setup problem(s)", md)
-            self.assertIn("| blocker | Pay button does nothing | bug | everyone (2) | ana 05,06; big 04 |", md)
+            self.assertIn("| blocker | Pay button does nothing (also reported as: Pay button does nothing when tapped) | bug | everyone (2) | ana 05,06; big 04 |", md)
             self.assertIn("## Friction for these personas", md)
             self.assertIn("## Probably the test setup, not the app", md)
             self.assertNotIn("[major] Free option", out)  # friction is not in the digest
@@ -157,6 +157,124 @@ class MergeTest(unittest.TestCase):
             write(run + "/ana/findings.json", {"issues": []})
             out, md = self.run_merge(run)
             self.assertNotIn("Covered", md)
+
+    def test_a_missing_report_is_made_from_the_findings(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/personas.json", [{"id": "ana", "kind": "icp", "name": "Ana", "device": {"name": "Pixel 8"}}])
+            write(run + "/ana/findings.json", {
+                "score": 6, "goal_reached": False, "device": "Pixel 8, 200% text",
+                "issues": [
+                    {"title": "Price is cut off", "severity": "major", "cause": "defect", "screen": "Pricing",
+                     "screens": ["03", "09"], "detail": "The price shows as 4.9 instead of 4.99.", "repro": "Open Pricing"},
+                    {"title": "Could not find the free plan", "severity": "minor", "cause": "friction"},
+                    {"title": "Keyboard would not open", "severity": "minor", "cause": "environment"}],
+                "debrief": {"keep": "maybe", "pay": "no", "keep_why": "Useful.", "most_confusing": "Plans"},
+                "not_covered": ["Settings tab"]})
+            with open(run + "/ana/03.png", "wb") as f:
+                f.write(b"x")
+            out, md = self.run_merge(run)
+            self.assertIn("made report.md from findings.json for: ana", out)
+            self.assertIn("[report](ana/report.md)", md)
+            with open(run + "/ana/report.md") as f:
+                report = f.read()
+            self.assertIn("# ana (Ana)", report)
+            self.assertIn("### [major] Price is cut off", report)
+            self.assertIn("[03](03.png), 09", report)          # only screenshots that exist become links
+            self.assertIn("What happened: The price shows as 4.9 instead of 4.99.", report)
+            self.assertLess(report.index("Price is cut off"), report.index("Could not find the free plan"))
+            self.assertIn("## Friction (check with real people)", report)
+            self.assertIn("## Probably the test setup, not the app", report)
+            self.assertIn("Keep the app: maybe. Useful.", report)
+            self.assertIn("- Settings tab", report)
+
+    def test_a_report_the_tester_wrote_is_never_overwritten(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/ana/findings.json", {"issues": []})
+            with open(run + "/ana/report.md", "w") as f:
+                f.write("# My own report\n")
+            out, md = self.run_merge(run)
+            self.assertNotIn("made report.md", out)
+            with open(run + "/ana/report.md") as f:
+                self.assertEqual(f.read(), "# My own report\n")
+
+    def test_a_generated_report_is_refreshed_when_the_findings_change(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/ana/findings.json", {"issues": [{"title": "First problem"}]})
+            self.run_merge(run)
+            write(run + "/ana/findings.json", {"issues": [{"title": "Second problem"}]})
+            self.run_merge(run)
+            with open(run + "/ana/report.md") as f:
+                report = f.read()
+            self.assertIn("Second problem", report)
+            self.assertNotIn("First problem", report)
+
+    def test_a_run_with_no_issues_still_gets_a_report(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/ana/findings.json", {"score": 9, "goal_reached": True, "issues": []})
+            self.run_merge(run)
+            with open(run + "/ana/report.md") as f:
+                report = f.read()
+            self.assertIn("No issues reported.", report)
+            self.assertIn("The tester did not list anything it left out.", report)
+
+    def groups_of(self, *titled):
+        """Run the grouping on (persona, title[, screen]) tuples and return the titles of each group."""
+        from importlib import util
+        spec = util.spec_from_file_location("merge_reports", SCRIPT)
+        mod = util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        results = {}
+        for t in titled:
+            issue = {"title": t[1], "severity": "major"}
+            if len(t) > 2:
+                issue["screen"] = t[2]
+            results.setdefault(t[0], {"issues": []})["issues"].append(issue)
+        return [g["titles"] for g in mod.group_issues(results, {})]
+
+    def test_the_same_problem_worded_differently_is_one_issue(self):
+        groups = self.groups_of(
+            ("ana", "Checkout button is cut off at the bottom edge"),
+            ("big", "Checkout button clipped by the bottom of the screen"),
+            ("sam", "Pricing card: the price is clipped at the right edge"),
+            ("kim", "Price text cut off on the pricing card"))
+        self.assertEqual(sorted(len(g) for g in groups), [2, 2])
+
+    def test_stemming_and_synonyms_work_in_any_alphabet(self):
+        groups = self.groups_of(
+            ("ana", "Крупните наслови се кршат на средина од зборот"),
+            ("big", "Насловот се крши на средина од зборот на картичката"))
+        self.assertEqual(len(groups), 1)
+
+    def test_different_problems_that_share_one_word_stay_apart(self):
+        groups = self.groups_of(
+            ("ana", "Typo on welcome screen"), ("ana", "Crash on welcome screen"),
+            ("big", "Crash on launch"), ("big", "Crash on login"),
+            ("sam", "Dark mode chart labels unreadable"), ("sam", "Settings screen is empty"))
+        self.assertEqual(len(groups), 6)
+
+    def test_a_chain_of_loosely_related_titles_does_not_become_one_issue(self):
+        # the first two are alike and the second two are alike, but the first and last share nothing:
+        # judging against the whole group (not just its closest member) keeps the last one apart
+        groups = self.groups_of(
+            ("p1", "Onboarding logo overlaps heading text"),
+            ("p2", "Heading text overlaps cross logo bell icon"),
+            ("p3", "Cross logo bell icon disc hidden behind keyboard on payment form"))
+        self.assertEqual(sorted(len(g) for g in groups), [1, 2])
+
+    def test_a_merged_issue_shows_how_the_others_worded_it(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/ana/findings.json", {"issues": [{"title": "Checkout button is cut off at the bottom edge", "severity": "major"}]})
+            write(run + "/big/findings.json", {"issues": [{"title": "Checkout button clipped by the bottom of the screen", "severity": "minor"}]})
+            out, md = self.run_merge(run)
+            self.assertIn("1 distinct issue(s)", out)
+            self.assertIn("(also reported as: Checkout button clipped by the bottom of the screen)", md)
+
+    def test_the_same_screen_name_makes_a_close_match_easier(self):
+        a = "Receipt total wrong rounding discount coupon applied"
+        b = "Receipt total wrong currency symbol missing tax line"      # alike, but only just
+        self.assertEqual(len(self.groups_of(("ana", a, "Receipt"), ("big", b, "Receipt"))), 1)
+        self.assertEqual(len(self.groups_of(("ana", a, "Receipt"), ("big", b, "Cart"))), 2)
+        self.assertEqual(len(self.groups_of(("ana", a), ("big", b))), 2)
 
 
 if __name__ == "__main__":

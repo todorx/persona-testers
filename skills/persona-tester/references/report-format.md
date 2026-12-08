@@ -1,6 +1,9 @@
 # Report format
 
-Write both files in your output folder (`persona-results/<run>/<persona-id>/`).
+Write `findings.json` in your output folder (`persona-results/<run>/<persona-id>/`). `report.md` is optional:
+if you do not write one, the fleet makes it from your `findings.json` (every field below that a person would want
+to read ends up in it), so nothing is lost when a worker cannot write files. A `report.md` you wrote is never
+overwritten.
 
 ## findings.json
 
@@ -17,9 +20,12 @@ Machine-readable. The fleet merges these into one summary, so keep titles specif
       "severity": "major",
       "cause": "defect",
       "screen": "Sign-up",
-      "screens": ["05", "06"]
+      "screens": ["05", "06"],
+      "repro": "Sign up with a long email",
+      "detail": "Continue is under the keyboard; expected it to stay visible"
     }
   ],
+  "not_covered": ["Settings tab", "Offline mode"],
   "debrief": {
     "keep": "maybe",
     "keep_why": "The calendar is useful, but I could not find the fasting rules.",
@@ -40,6 +46,10 @@ Machine-readable. The fleet merges these into one summary, so keep titles specif
 - `title`: say what is wrong and where, not "UI bug". One problem per issue.
 - `screen`: the screen's name in the app. `screens`: your screenshot numbers. **Every `blocker` and
   `major` must cite at least one screenshot**: the summary shows "none cited" next to the ones that don't.
+- `repro` and `detail` (optional, one sentence each): how to get there, and what happened against what you
+  expected. They go into the generated report.
+- `not_covered`: a list of screens, tabs or features you did not get to. Always fill it: an empty list says
+  "I covered everything I was asked to".
 - `cause`: **who is at fault**, one of:
 
   | Value | Use it when |
@@ -70,9 +80,10 @@ Machine-readable. The fleet merges these into one summary, so keep titles specif
 | `minor` | Annoying or unclear, but they carry on. |
 | `cosmetic` | Looks off. No effect on the task. |
 
-## report.md
+## report.md (optional)
 
-For a person to read. Keep it short.
+For a person to read. Keep it short. Skip it if you cannot write files: the fleet makes one from
+`findings.json` with the same sections.
 
 1. **Summary** (5 lines): persona, device, goal, result, score.
 2. **Issues**, most serious first. Each: screenshot numbers, steps to reproduce,

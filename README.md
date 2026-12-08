@@ -147,8 +147,8 @@ persona-results/20261208-1530/
   personas.json       who tested
   marija/
     persona.json
-    report.md         the tester's story, issue by issue
-    findings.json     machine-readable issues and score
+    findings.json     machine-readable issues, score and what was not covered
+    report.md         the tester's story, or one made from findings.json
     01.png 02.png     a screenshot after every action
     trace.jsonl       every action taken, in order
     coverage.json     screens seen, repeat views, actions used

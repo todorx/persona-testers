@@ -110,7 +110,10 @@ Tell the user progress in one line per wave ("Wave 2 of 3 done, 4 of 6 testers")
 
 1. Shut down every device you booted: `device.py shutdown <platform> <id>`. Leave the user's own alone.
 2. `python3 "<skill dir>/scripts/merge_reports.py" persona-results/<run>` writes `SUMMARY.md`. It
-   adapts to the mode: a device matrix for devices, verdicts for bug reproduction.
+   adapts to the mode: a device matrix for devices, verdicts for bug reproduction. It also merges issues that
+   several testers worded differently (a merged row says "also reported as ..."; split it by hand if it is
+   wrong) and makes a `report.md` from `findings.json` for any tester that has none. If a worker could not
+   save `findings.json`, write it from the reply the worker gave you before merging.
 3. Tell the user, in about eight lines, what the mode file says to report. Never paste whole reports.
    Keep bugs, friction (a persona struggled but the app works) and test-setup problems apart, and say
    when a "would they keep it or pay" answer is a simulated opinion.

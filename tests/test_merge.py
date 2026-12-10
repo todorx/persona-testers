@@ -63,6 +63,58 @@ class MergeTest(unittest.TestCase):
             self.assertIn("| blocker |", md)  # "critical" maps to blocker
 
 
+    def test_criteria_table_shows_each_check_per_platform(self):
+        crit = lambda i, **kw: dict({"id": i, "bundle": "connectivity", "label": i.replace("-", " ").title(), "how": "h", "pass": "p"}, **kw)
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/personas.json", [
+                {"id": "criteria-connectivity-android", "kind": "device", "setting": "criteria-connectivity", "platform": "android",
+                 "criteria": [crit("offline-midtask"), crit("offline-recovery"), crit("offline-launch")], "criteria_skipped": []},
+                {"id": "criteria-interruptions-ios", "kind": "device", "setting": "criteria-interruptions", "platform": "ios",
+                 "criteria": [crit("process-death", bundle="interruptions")],
+                 "criteria_skipped": [crit("rotation", bundle="interruptions", reason="not possible on iOS")]},
+                {"id": "baseline", "kind": "device", "setting": "baseline", "platform": "android"},
+            ])
+            write(run + "/criteria-connectivity-android/findings.json", {"goal_reached": True, "criteria": [
+                {"id": "offline-midtask", "result": "fail", "screen": "07", "note": "spins forever"},
+                {"id": "offline-recovery", "result": "pass"}], "issues": [
+                {"title": "Save spins forever with no connection", "severity": "major", "cause": "defect", "screens": ["07"]}]})
+            write(run + "/criteria-interruptions-ios/findings.json", {"goal_reached": True, "criteria": [
+                {"id": "process-death", "result": "pass"}], "issues": []})
+            write(run + "/baseline/findings.json", {"goal_reached": True, "issues": []})
+            out, md = self.run_merge(run)
+            self.assertIn("## Criteria", md)
+            self.assertIn("1 of 3 checks failed.", md)
+            self.assertIn("| Criterion | Bundle | iOS | Android |", md)
+            self.assertIn("| Offline Midtask | connectivity |  | FAIL (shot 07) |", md)
+            self.assertIn("| Offline Recovery | connectivity |  | pass |", md)
+            self.assertIn("| Offline Launch | connectivity |  | not tested |", md)       # never reported = not tested
+            self.assertIn("| Process Death | interruptions | pass |  |", md)
+            self.assertIn("| Rotation | interruptions | n/a: not possible on iOS |  |", md)
+            matrix = md[md.index("## Device matrix"):md.index("## Criteria")]
+            self.assertIn("baseline", matrix)
+            self.assertNotIn("criteria-", matrix)                                        # the settings table stays about settings
+
+    def test_a_criteria_tester_that_did_not_finish_is_not_shown_as_passing(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/personas.json", [{"id": "criteria-purchases", "kind": "device", "platform": "android",
+                "criteria": [{"id": "paywall-clear", "bundle": "purchases", "label": "Paywall clear"}], "criteria_skipped": []}])
+            os.makedirs(run + "/criteria-purchases")
+            out, md = self.run_merge(run)
+            self.assertNotIn("| pass |", md)
+            self.assertIn("did not finish:** criteria-purchases", md)
+
+    def test_generated_report_lists_the_criteria(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/personas.json", [{"id": "c", "kind": "device", "platform": "android",
+                "criteria": [{"id": "rotation", "bundle": "interruptions", "label": "Rotation"}], "criteria_skipped": []}])
+            write(run + "/c/findings.json", {"goal_reached": True, "criteria": [
+                {"id": "rotation", "result": "fail", "screen": "04", "note": "Form is emptied"}], "issues": []})
+            self.run_merge(run)
+            with open(run + "/c/report.md") as f:
+                report = f.read()
+            self.assertIn("## Criteria", report)
+            self.assertIn("- rotation: FAIL (shot 04). Form is emptied", report)
+
     def test_device_matrix_section(self):
         with tempfile.TemporaryDirectory() as run:
             write(run + "/personas.json", [

@@ -94,6 +94,21 @@ set because customer-shaped personas miss text-size, right-to-left and small-scr
   files can state (ids, versions, languages, existing builds, the gitignore line) come from a tested script;
   the model only adds what needs reading (who the app is for, accounts, payments).
 
+- **Hard conditions are criteria, bundled in the skills.** A criterion is a plain pass/fail question with the
+  steps to apply a condition (airplane mode, a revoked permission, a killed process). They live in one file
+  (`persona-tester/references/criteria.json`) and run through `/test-devices` as bundles: one tester per bundle
+  and phone does the task once, then the checklist, because applying a condition on a phone already set up is
+  cheaper than a new tester per check. The conditions are `device.py` commands that record what they changed
+  so `reset` puts it back. Where the iOS Simulator cannot do a thing (network, rotation, battery, time zone,
+  the camera and notification switches) the command fails with "not possible on iOS" and the summary shows n/a,
+  because a quiet pass would be a lie. No new command: the question is the same as devices mode, "does it hold
+  up", with more conditions.
+- **Purchases stop at the pay sheet unless the user confirms test payments.** Real payments stay forbidden.
+  Checking a price, cancelling, restoring and failing offline never need a charge. Completing a purchase is
+  allowed only with `--sandbox-payments` (the user said the build uses a StoreKit test file, a Play license
+  tester or Stripe test keys), only for the purchases bundle, only with a published test card, and the tester
+  stops if the sheet shows no test marker. The flag is the lead's to set, never the tester's.
+
 ## Prior art
 
 Device-control tools for agents already exist (agent-device, Argent, mobile-mcp, Appium MCP, Maestro MCP),

@@ -116,6 +116,60 @@ class Layout(unittest.TestCase):
         for phrase in ("Simulated answer", "I never got that far", "trace.jsonl", "findings.json", "Never invent"):
             self.assertIn(phrase, text)
 
+    def test_criteria_are_well_formed_and_say_what_each_platform_can_do(self):
+        path = os.path.join(ROOT, "skills", "persona-tester", "references", "criteria.json")
+        bundles = load(path)["bundles"]
+        self.assertEqual([b["id"] for b in bundles],
+                         ["connectivity", "purchases", "interruptions", "permissions", "environment"])
+        ids = [c["id"] for b in bundles for c in b["criteria"]]
+        self.assertEqual(len(ids), len(set(ids)), "criterion ids must be unique across bundles")
+        android_only = ("network", "rotate", "battery", "timezone")     # the commands the iOS Simulator cannot do
+        for b in bundles:
+            self.assertTrue(b["label"] and b["criteria"])
+            for c in b["criteria"]:
+                for key in ("id", "label", "how", "pass"):
+                    self.assertTrue(c.get(key), "%s has no %s" % (c.get("id"), key))
+                self.assertTrue(set(c.get("platforms", ["ios", "android"])) <= {"ios", "android"}, c["id"])
+                self.assertTrue(set(c.get("needs", [])) <= {"sandbox_payments"}, c["id"])
+                if c.get("needs"):
+                    self.assertEqual(b["id"], "purchases", "only a purchase may need test payments")
+                for cmd in android_only:
+                    if "`%s " % cmd in c["how"]:
+                        self.assertEqual(c.get("platforms"), ["android"], "%s uses `%s`, which iOS cannot do" % (c["id"], cmd))
+
+    def test_every_command_a_criterion_names_exists_in_device_py(self):
+        bundles = load(os.path.join(ROOT, "skills", "persona-tester", "references", "criteria.json"))["bundles"]
+        script = read(os.path.join(ROOT, "skills", "persona-tester", "scripts", "device.py"))
+        worker = read(os.path.join(ROOT, "skills", "persona-tester", "SKILL.md"))
+        used = set()
+        for b in bundles:
+            for c in b["criteria"]:
+                used |= set(re.findall(r"`(network|permission|kill|open-url|rotate|battery|timezone|launch|key)\b", c["how"]))
+        self.assertTrue({"network", "permission", "kill", "open-url", "rotate", "battery", "timezone"} <= used)
+        for cmd in used:
+            self.assertIn('add("%s"' % cmd, script + 'add("launch"' + 'add("key"', cmd)
+        for cmd in ("network", "permission", "kill", "open-url", "rotate", "battery", "timezone"):
+            self.assertIn("device.py %s " % cmd, worker, "the worker skill does not explain `%s`" % cmd)
+
+    def test_payments_stay_forbidden_except_for_confirmed_test_payments(self):
+        worker = read(os.path.join(ROOT, "skills", "persona-tester", "SKILL.md"))
+        safety = worker[worker.index("## Safety rules"):]
+        self.assertIn("Never complete it", safety)
+        self.assertIn("sandbox_payments", safety)
+        self.assertIn("never", read(os.path.join(ROOT, "skills", "persona-fleet", "references", "worker-prompt.md")).lower())
+        mode = read(os.path.join(ROOT, "skills", "persona-fleet", "references", "mode-devices.md"))
+        self.assertIn("--sandbox-payments", mode)
+        self.assertIn("Never offer this for a build that points at real payments", mode)
+
+    def test_devices_mode_and_command_know_the_criteria(self):
+        self.assertIn("criteria", read(os.path.join(ROOT, "skills", "persona-fleet", "SKILL.md")))
+        for path in (os.path.join(ROOT, "skills", "persona-fleet", "references", "mode-devices.md"),
+                     os.path.join(ROOT, "README.md")):
+            text = read(path)
+            for word in ("connectivity", "purchases", "interruptions", "permissions", "environment"):
+                self.assertIn(word, text, "%s does not mention the %s bundle" % (path, word))
+        self.assertIn("hard", read(os.path.join(ROOT, "commands", "test-devices.md")))
+
     def test_skill_docs_reference_files_that_exist(self):
         for skill in ("persona-fleet", "persona-tester"):
             base = os.path.join(ROOT, "skills", skill)

@@ -26,6 +26,10 @@ Machine-readable. The fleet merges these into one summary, so keep titles specif
     }
   ],
   "not_covered": ["Settings tab", "Offline mode"],
+  "criteria": [
+    {"id": "offline-midtask", "result": "fail", "screen": "07", "note": "Save spins forever; typed text is gone"},
+    {"id": "offline-recovery", "result": "pass", "screen": "09", "note": ""}
+  ],
   "debrief": {
     "keep": "maybe",
     "keep_why": "The calendar is useful, but I could not find the fasting rules.",
@@ -65,6 +69,11 @@ Machine-readable. The fleet merges these into one summary, so keep titles specif
   actually happened and from `behaviors`. Never invent opinions the run did not give you.
   `keep` is `yes`, `maybe` or `no`. `pay` is `yes`, `maybe`, `no` or `never_seen_a_price` (do not make up a
   price). `keep_why` and `pay_why` are one sentence each. `most_confusing` is a few words.
+- `criteria`: criteria checkers only (the persona file has a `criteria` list). One entry per criterion you worked
+  on: `id` as in your persona file, `result` one of `pass`, `fail`, `not_possible` (the iOS Simulator cannot do it)
+  or `not_tested` (you could not get to it, say why in `note`), `screen` (the screenshot that proves it) and a one
+  sentence `note`. **Every `fail` also needs an entry in `issues`** with the same screenshot, so it is counted and
+  can be turned into a test. Anything you did not list is shown as "not tested".
 - `steps`: bug replay only. One entry per step in the persona file: `{"n": 1, "result": "ok", "screen": "03",
   "note": ""}`. `result` is `ok` (done and the app behaved as the report expects), `differs` (done, but the
   app behaved differently), `missing` (the button or screen is not there) or `failed` (done, and it broke).

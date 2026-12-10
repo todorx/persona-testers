@@ -224,11 +224,18 @@ def worst_issue(data):
     return max(issues, key=lambda i: RANK[sev(i.get("severity"))]) if issues else None
 
 
+def is_criteria_tester(m):
+    return bool(m.get("criteria") or m.get("criteria_skipped"))
+
+
 def matrix_section(meta, results):
-    """Pass or fail per phone setting (devices mode)."""
+    """Pass or fail per phone setting (devices mode). Criteria checkers have their own table."""
+    rows = sorted(((pid, d) for pid, d in results.items() if not is_criteria_tester(meta.get(pid) or {})),
+                  key=lambda kv: ((meta.get(kv[0]) or {}).get("setting", kv[0]), kv[0]))
+    if not rows:
+        return []
     out = ["## Device matrix", "",
            "| Setting | Platform | Device | Task done | Issues | Worst issue |", "|---|---|---|---|---|---|"]
-    rows = sorted(results.items(), key=lambda kv: ((meta.get(kv[0]) or {}).get("setting", kv[0]), kv[0]))
     for pid, data in rows:
         m = meta.get(pid) or {}
         w = worst_issue(data)
@@ -236,6 +243,47 @@ def matrix_section(meta, results):
             m.get("setting", pid), m.get("platform", ""), data.get("device", ""),
             {True: "pass", False: "FAIL"}.get(data.get("goal_reached"), "?"), len(issues_of(data)),
             (w["title"] if w else "").replace("|", "/")))
+    out.append("")
+    return out
+
+
+RESULT_LABEL = {"pass": "pass", "fail": "FAIL", "not_possible": "not possible", "not_tested": "not tested"}
+PLATFORM_LABEL = {"ios": "iOS", "android": "Android"}
+
+
+def criteria_section(meta, results):
+    """Pass or fail per criterion and platform (devices mode with --criteria)."""
+    testers = [(pid, m) for pid, m in meta.items() if is_criteria_tester(m)]
+    if not testers:
+        return []
+    plats = [p for p in ("ios", "android") if any(m.get("platform") == p for _, m in testers)]
+    rows, failed, checked = {}, 0, 0
+    for pid, m in testers:
+        plat = m.get("platform", "")
+        data = results.get(pid)
+        reported = {c.get("id"): c for c in ((data or {}).get("criteria") or []) if isinstance(c, dict)}
+        for c in m.get("criteria") or []:
+            row = rows.setdefault(c["id"], {"label": c.get("label", c["id"]), "bundle": c.get("bundle", ""), "cells": {}})
+            if data is None:
+                cell = "did not finish"
+            else:
+                r = reported.get(c["id"]) or {}
+                cell = RESULT_LABEL.get(r.get("result"), "not tested")
+                checked += r.get("result") in ("pass", "fail")
+                if r.get("result") == "fail":
+                    failed += 1
+                    if r.get("screen"):
+                        cell += " (shot %s)" % r["screen"]
+            row["cells"][plat] = cell
+        for c in m.get("criteria_skipped") or []:
+            row = rows.setdefault(c["id"], {"label": c.get("label", c["id"]), "bundle": c.get("bundle", ""), "cells": {}})
+            row["cells"][plat] = "n/a: %s" % c.get("reason", "")
+    out = ["## Criteria", "", "%d of %d checks failed." % (failed, checked), "",
+           "| Criterion | Bundle | " + " | ".join(PLATFORM_LABEL[p] for p in plats) + " |",
+           "|---|---|" + "---|" * len(plats)]
+    for row in rows.values():
+        out.append("| %s | %s | %s |" % (row["label"].replace("|", "/"), row["bundle"],
+                                         " | ".join(row["cells"].get(p, "") for p in plats)))
     out.append("")
     return out
 
@@ -381,6 +429,17 @@ def render_report(folder, pid, meta, data):
             out.append("")
     if not issues:
         out += ["## Issues", "", "No issues reported.", ""]
+    checks = [c for c in (data.get("criteria") or []) if isinstance(c, dict) and c.get("id")]
+    if checks:
+        out += ["## Criteria", ""]
+        for c in checks:
+            line = "- %s: %s" % (c["id"], RESULT_LABEL.get(c.get("result"), "not tested"))
+            if c.get("screen"):
+                line += " (shot %s)" % shot_link(folder, c["screen"])
+            if c.get("note"):
+                line += ". %s" % c["note"]
+            out.append(line)
+        out.append("")
     d = data.get("debrief")
     if isinstance(d, dict):
         out += ["## In their own words", "",
@@ -432,6 +491,7 @@ def render(run_dir, meta, results, incomplete, groups):
     kinds = {(meta.get(p) or {}).get("kind", "icp") for p in results}
     if results and kinds == {"device"}:
         out += matrix_section(meta, results)
+        out += criteria_section(meta, results)
     if any(d.get("verdict") for d in results.values()):
         out += verdict_section(meta, results)
     out.append("## Issues, most serious first")

@@ -42,7 +42,10 @@ for what the files cannot say:
 
 - what the app is and who uses it (the app's users, not its developers),
 - the language of the app and whether it can be switched,
-- whether there is an account, a sign-in, a paywall or a purchase (testers **never complete** a payment),
+- whether there is an account, a sign-in, a paywall or a purchase (testers **never complete** a payment unless the user
+  confirms the build uses test payments, see `mode-devices.md`; note any test-mode setup you can see: a StoreKit
+  configuration file, Stripe test keys, a license-tester note),
+- any link scheme or web link the app opens (for the deep-link check),
 - what needs the network and what a simulator cannot do (microphone, camera, push),
 - the main screens.
 
@@ -65,7 +68,8 @@ Correct it if it is wrong.
 - **iOS bundle id:** `<id>`
 - **Android application id:** `<id>`
 - **Language of the app:** <language, and whether it can be switched>
-- **Account / payment:** <none | sign-in optional | required>; <what is sold, and "never complete a purchase">
+- **Account / payment:** <none | sign-in optional | required>; <what is sold, and "never complete a purchase">; <test payments set up: yes (what) | no | unknown>
+- **Links the app opens:** <url schemes and web links, or none found>
 - **Network:** <what works offline, what needs the network>
 
 ## Main screens

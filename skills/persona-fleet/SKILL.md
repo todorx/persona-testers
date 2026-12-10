@@ -1,6 +1,6 @@
 ---
 name: persona-fleet
-description: Test a mobile app (iOS and/or Android) on local simulators and emulators with a team of AI testers. Four modes. init (/test-init): one-time setup of a project, run automatically before any other mode in a project that is not set up. personas (default, /test-personas): realistic users built from the ideal customer. devices (/test-devices): the same task across phone settings such as largest text, right-to-left, small screen, tablet, dark mode, offline. feature (/test-feature): one feature end to end, or reproduce a bug report. Checks the computer has capacity first, never starts more phones than it can handle, runs persona-tester workers in safe batches and merges the findings into one summary. After a run it also answers follow-up questions to a persona ("why did Marija stop?") from the saved results, with no phone needed.
+description: Test a mobile app (iOS and/or Android) on local simulators and emulators with a team of AI testers. Four modes. init (/test-init): one-time setup of a project, run automatically before any other mode in a project that is not set up. personas (default, /test-personas): realistic users built from the ideal customer. devices (/test-devices): the same task across phone settings such as largest text, right-to-left, small screen, tablet, dark mode, offline, and across criteria bundles (airplane mode, buying and paywalls, interruptions, permissions, awkward conditions). feature (/test-feature): one feature end to end, or reproduce a bug report. Checks the computer has capacity first, never starts more phones than it can handle, runs persona-tester workers in safe batches and merges the findings into one summary. After a run it also answers follow-up questions to a persona ("why did Marija stop?") from the saved results, with no phone needed.
 ---
 
 # Persona fleet
@@ -16,7 +16,7 @@ clear summary. `<skill dir>` below means the folder that contains this SKILL.md 
 |---|---|---|---|
 | **init** | `/test-init`, or automatically (step 0) | Does the tool know this app and this machine well enough to start? | `references/mode-init.md` |
 | **personas** (default) | `/test-personas`, "test my app with personas" | Do my target customers get what they came for? | `references/mode-personas.md` |
-| **devices** | `/test-devices`, "check text sizes / languages / small screens" | Does the same task work on every phone setting? | `references/mode-devices.md` |
+| **devices** | `/test-devices`, "check text sizes / languages / small screens", "airplane mode", "test the purchase flow", "hard testing" | Does the same task work on every phone setting, and does the app hold up when things go wrong (criteria)? | `references/mode-devices.md` |
 | **feature** | `/test-feature`, "check this feature", "reproduce this bug" | Does this one feature work, or does this bug reproduce? | `references/mode-feature.md` |
 
 A finished run can also be questioned: "why did Marija stop?", "ask everyone what confused them".
@@ -81,7 +81,7 @@ Follow the mode's file from the table above. It ends with a run folder
 `persona-results/<YYYYMMDD-HHMM>/` that contains `personas.json` (every tester) and, per tester, a
 folder with `persona.json`, plus a plan the user has approved with "go". Add `persona-results/` to
 `.gitignore` if the project uses git. Always show the time estimate:
-`ceil(testers / slots) x ~8 minutes` (about 6 for devices mode).
+`ceil(testers / slots) x ~8 minutes` (about 6 for devices mode; a criteria bundle is about 8 per phone).
 
 ## 4. Pick devices
 
@@ -137,6 +137,7 @@ Tell the user progress in one line per wave ("Wave 2 of 3 done, 4 of 6 testers")
 
 - The preflight verdict is binding: never run more phones than `slots` allows.
 - Workers only use test data and stop before payments or anything irreversible (the worker skill
-  enforces this; repeat it in each worker prompt).
+  enforces this; repeat it in each worker prompt). The one exception is `--sandbox-payments`, which you
+  pass only after the user said the build uses test payments.
 - Results stay local. Screenshots can contain private data from the device.
 - Windows is not supported (iOS needs macOS; the scripts target macOS and Linux).

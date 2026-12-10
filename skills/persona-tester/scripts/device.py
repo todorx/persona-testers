@@ -16,6 +16,16 @@ iOS Simulator (needs Xcode + AXe) and on an Android emulator (needs adb).
     device.py type     <platform> <id> "text"
     device.py key      <platform> <id> back|home|enter|backspace
 
+Conditions, for the criteria checks (each says "not possible on iOS" where the Simulator cannot do it):
+    device.py network    <platform> <id> off|on|slow|flaky        airplane mode and bad connections (Android)
+    device.py permission <platform> <id> <app-id> grant|revoke <location|camera|microphone|notifications|photos|contacts|calendar>
+    device.py kill       <platform> <id> <app-id>                 stop the app's process, as if the system killed it
+    device.py open-url   <platform> <id> <url>                    open a deep link
+    device.py rotate     <platform> <id> landscape|portrait       (Android)
+    device.py battery    <platform> <id> low|normal               (Android)
+    device.py timezone   <platform> <id> <Area/City>              (Android)
+`reset` puts every one of these back.
+
 <platform> is "ios" or "android". <id> is a simulator UDID or an adb serial.
 After `setup`, every action is logged to <output folder>/trace.jsonl and every screenshot is compared with
 the earlier ones (coverage.json, plus a "coverage:" hint line). to_maestro.py turns the trace into a flow.
@@ -95,6 +105,13 @@ def clear_state(platform, dev):
 # holds persona.json (`setup --persona`), or the folder given to `shot`.
 
 BUDGETS = {"icp": 30, "stress": 30, "device": 20, "feature": 25}
+PER_CRITERION = 8     # actions for each criterion of a checklist, on top of 6 to do the task once normally
+
+
+def budget_for(persona):
+    if persona.get("criteria"):
+        return 6 + PER_CRITERION * len(persona["criteria"])
+    return BUDGETS.get(persona.get("kind"), BUDGETS["icp"])
 SAME_SCREEN = 0.75    # share of matching labels that makes two screenshots "the same screen"
 
 
@@ -554,13 +571,8 @@ def a_setup(a, persona):
         adb(a.id, "shell", "wm", "density", "320")
     net = d.get("network", "normal")
     if net != "normal":
-        saved["network"] = True
-        if net == "offline":
-            adb(a.id, "shell", "svc", "wifi", "disable", check=False)
-            adb(a.id, "shell", "svc", "data", "disable", check=False)
-        else:
-            adb(a.id, "emu", "network", "speed", "edge" if net == "slow" else "gsm", check=False)
-            adb(a.id, "emu", "network", "delay", "umts" if net == "slow" else "gprs", check=False)
+        st["conditions"] = {"network": True}
+        android_network(a.id, "off" if net == "offline" else net)
     geo = persona.get("geo")
     if geo and a.id.startswith("emulator-"):
         adb(a.id, "emu", "geo", "fix", geo[1], geo[0], check=False)
@@ -590,11 +602,7 @@ def a_reset(a):
     if saved.get("wm"):
         adb(a.id, "shell", "wm", "size", "reset", check=False)
         adb(a.id, "shell", "wm", "density", "reset", check=False)
-    if saved.get("network"):
-        adb(a.id, "emu", "network", "speed", "full", check=False)
-        adb(a.id, "emu", "network", "delay", "none", check=False)
-        adb(a.id, "shell", "svc", "wifi", "enable", check=False)
-        adb(a.id, "shell", "svc", "data", "enable", check=False)
+    restore_conditions("android", a.id, st)
     if saved.get("locale") and st.get("app"):
         adb(a.id, "shell", "cmd", "locale", "set-app-locales", st["app"], "--locales", "", check=False)
     clear_state("android", a.id)
@@ -803,6 +811,7 @@ def i_reset(a):
         axe(a.id, "settings", "set", *args, check=False)
     if st.get("location"):
         simctl("location", a.id, "clear", check=False)
+    restore_conditions("ios", a.id, st)
     clear_state("ios", a.id)
     print("ios simulator settings restored")
 
@@ -813,7 +822,172 @@ def i_boot(a):
     print(a.name)
 
 
+# ------------------------------------------------------ conditions (criteria)
+#
+# Things a real phone does to an app that a persona's settings cannot express: the connection drops in the
+# middle of a task, a permission is taken away, the system kills the process. Each command changes one thing,
+# records it in the state file, and `reset` undoes all of it. Where the iOS Simulator cannot do it the
+# command says so and fails, so a tester reports "not possible" instead of guessing.
+
+PERMISSIONS = {
+    # name: (Android runtime permissions, iOS `simctl privacy` service or None when the Simulator has none)
+    "location": (["android.permission.ACCESS_FINE_LOCATION", "android.permission.ACCESS_COARSE_LOCATION"], "location"),
+    "camera": (["android.permission.CAMERA"], None),
+    "microphone": (["android.permission.RECORD_AUDIO"], "microphone"),
+    "notifications": (["android.permission.POST_NOTIFICATIONS"], None),
+    "photos": (["android.permission.READ_MEDIA_IMAGES", "android.permission.READ_EXTERNAL_STORAGE"], "photos"),
+    "contacts": (["android.permission.READ_CONTACTS"], "contacts"),
+    "calendar": (["android.permission.READ_CALENDAR"], "calendar"),
+}
+
+
+def not_on_ios(what):
+    die("not possible on iOS: %s. Report this criterion as not possible on iOS and move on." % what)
+
+
+def android_network(dev, mode):
+    """normal | off (airplane mode) | slow | flaky."""
+    if mode == "off":
+        adb(dev, "shell", "cmd", "connectivity", "airplane-mode", "enable", check=False)
+        adb(dev, "shell", "svc", "wifi", "disable", check=False)
+        adb(dev, "shell", "svc", "data", "disable", check=False)
+        return
+    adb(dev, "shell", "cmd", "connectivity", "airplane-mode", "disable", check=False)
+    adb(dev, "shell", "svc", "wifi", "enable", check=False)
+    adb(dev, "shell", "svc", "data", "enable", check=False)
+    speed, delay = {"normal": ("full", "none"), "slow": ("edge", "umts"), "flaky": ("gsm", "gprs")}[mode]
+    adb(dev, "emu", "network", "speed", speed, check=False)
+    adb(dev, "emu", "network", "delay", delay, check=False)
+
+
+def parse_permissions(dump):
+    """{permission: granted} from the text of `dumpsys package <app>`."""
+    return {m.group(1): m.group(2) == "true"
+            for m in re.finditer(r"^\s+([A-Za-z][\w.]*): granted=(true|false)", dump, re.M)}
+
+
+def remember(platform, dev, **cond):
+    st = load_state(platform, dev)
+    st.setdefault("conditions", {}).update(cond)
+    save_state(platform, dev, st)
+
+
+def restore_conditions(platform, dev, st):
+    """Undo everything the condition commands changed (called by `reset`)."""
+    cond = st.get("conditions") or {}
+    if platform == "android":
+        if cond.get("network"):
+            android_network(dev, "normal")
+        for perm in cond.get("regrant", []):
+            adb(dev, "shell", "pm", "grant", cond.get("app", ""), perm, check=False)
+        if "rotation" in cond:
+            adb(dev, "shell", "settings", "put", "system", "user_rotation", 0, check=False)
+            adb(dev, "shell", "settings", "put", "system", "accelerometer_rotation", cond["rotation"] or 1, check=False)
+        if cond.get("battery"):
+            adb(dev, "shell", "dumpsys", "battery", "reset", check=False)
+        if cond.get("timezone"):
+            adb(dev, "shell", "cmd", "alarm", "set-timezone", cond["timezone"], check=False)
+    else:
+        for service in cond.get("ios_permissions", []):
+            simctl("privacy", dev, "reset", service, cond.get("app", ""), check=False)
+
+
+def cmd_network(a):
+    if a.platform == "ios":
+        not_on_ios("the Simulator uses this Mac's network and cannot be cut off or slowed")
+    android_network(a.id, "normal" if a.mode == "on" else a.mode)
+    remember("android", a.id, network=a.mode != "on")
+    trace_action("android", a.id, "network", counts=False, mode=a.mode)
+    time.sleep(SETTLE)
+    print("network: %s" % {"off": "off (airplane mode)", "on": "back to normal"}.get(a.mode, a.mode))
+
+
+def cmd_permission(a):
+    perms, service = PERMISSIONS[a.name]
+    if a.platform == "ios":
+        if not service:
+            not_on_ios("the Simulator can only answer %s at the system prompt (tap Don't Allow there instead)" % a.name)
+        simctl("privacy", a.id, a.action, service, a.app)
+        st = load_state("ios", a.id)
+        known = st.get("conditions", {}).get("ios_permissions", [])
+        remember("ios", a.id, app=a.app, ios_permissions=known + ([service] if service not in known else []))
+    else:
+        known = parse_permissions(adb(a.id, "shell", "dumpsys", "package", a.app, check=False, timeout=30))
+        mine = [p for p in perms if p in known]
+        if not mine:
+            die("%s does not ask for the %s permission, so there is nothing to %s" % (a.app, a.name, a.action))
+        regrant = load_state("android", a.id).get("conditions", {}).get("regrant", [])
+        for p in mine:
+            if a.action == "revoke" and known[p] and p not in regrant:
+                regrant.append(p)
+            adb(a.id, "shell", "pm", a.action, a.app, p, check=False)
+        remember("android", a.id, app=a.app, regrant=regrant)
+    trace_action(a.platform, a.id, "permission", counts=False, name=a.name, action=a.action)
+    time.sleep(SETTLE)
+    print("%s permission %s. The app may have been closed by the system: check, and launch it again if so." %
+          (a.name, "taken away" if a.action == "revoke" else "granted"))
+
+
+def cmd_kill(a):
+    if a.platform == "ios":
+        simctl("terminate", a.id, a.app, check=False)
+    else:
+        adb(a.id, "shell", "am", "force-stop", a.app, check=False)
+    trace_action(a.platform, a.id, "kill", counts=False, app=a.app)
+    print("%s stopped. Launch it again (without --fresh) to see what it kept." % a.app)
+
+
+def cmd_open_url(a):
+    if a.platform == "ios":
+        simctl("openurl", a.id, a.url)
+    else:
+        adb(a.id, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", shlex.quote(a.url))
+
+
+def cmd_rotate(a):
+    if a.platform == "ios":
+        not_on_ios("the Simulator cannot be rotated from the command line")
+    old = adb(a.id, "shell", "settings", "get", "system", "accelerometer_rotation", check=False).strip()
+    cond = load_state("android", a.id).get("conditions", {})
+    if "rotation" not in cond:
+        remember("android", a.id, rotation=int(old) if old.isdigit() else 1)
+    adb(a.id, "shell", "settings", "put", "system", "accelerometer_rotation", 0, check=False)
+    adb(a.id, "shell", "settings", "put", "system", "user_rotation", 1 if a.orientation == "landscape" else 0, check=False)
+    trace_action("android", a.id, "rotate", counts=False, orientation=a.orientation)
+    time.sleep(SETTLE)
+    print("rotated to %s" % a.orientation)
+
+
+def cmd_battery(a):
+    if a.platform == "ios":
+        not_on_ios("the Simulator has no battery to drain")
+    if a.level == "low":
+        adb(a.id, "shell", "dumpsys", "battery", "unplug", check=False)
+        adb(a.id, "shell", "dumpsys", "battery", "set", "level", 5, check=False)
+    else:
+        adb(a.id, "shell", "dumpsys", "battery", "reset", check=False)
+    remember("android", a.id, battery=a.level == "low")
+    trace_action("android", a.id, "battery", counts=False, level=a.level)
+    print("battery: %s" % ("5%, not charging" if a.level == "low" else "back to normal"))
+
+
+def cmd_timezone(a):
+    if a.platform == "ios":
+        not_on_ios("the Simulator follows this Mac's time zone")
+    if not re.fullmatch(r"[A-Za-z_]+(/[A-Za-z_+\-0-9]+)+", a.zone):
+        die("time zone must look like Asia/Tokyo")
+    cond = load_state("android", a.id).get("conditions", {})
+    if not cond.get("timezone"):
+        remember("android", a.id, timezone=adb(a.id, "shell", "getprop", "persist.sys.timezone", check=False).strip() or "UTC")
+    adb(a.id, "shell", "cmd", "alarm", "set-timezone", a.zone, check=False)
+    trace_action("android", a.id, "timezone", counts=False, zone=a.zone)
+    print("time zone: %s" % a.zone)
+
+
 # ----------------------------------------------------------------- dispatching
+
+
+NOT_AN_ACTION = ("launch",)    # the action budget counts what a person does on the screen, not (re)starts
 
 
 def with_settle(fn, name=None):
@@ -826,8 +1000,9 @@ def with_settle(fn, name=None):
                    "scroll": lambda: {"direction": a.direction},
                    "type": lambda: {"text": a.text},
                    "key": lambda: {"name": a.name},
+                   "open-url": lambda: {"url": a.url},
                    "launch": lambda: {"app": a.app, "fresh": bool(a.fresh)}}[name]()
-            trace_action(a.platform, a.id, name, counts=(name != "launch"), **rec)
+            trace_action(a.platform, a.id, name, counts=(name not in NOT_AN_ACTION), **rec)
         time.sleep(SETTLE)
     return run
 
@@ -845,7 +1020,7 @@ def cmd_setup(a):
     (a_setup if a.platform == "android" else i_setup)(a, p)
     st = load_state(a.platform, a.id)  # remember where to log, and how many actions this tester gets
     st["trace_dir"] = os.path.dirname(os.path.abspath(a.persona))
-    st["budget"] = BUDGETS.get(p.get("kind"), BUDGETS["icp"])
+    st["budget"] = budget_for(p)
     save_state(a.platform, a.id, st)
 
 
@@ -909,6 +1084,15 @@ def build_parser():
     add("type", with_settle(lambda a: (a_type if a.platform == "android" else i_type)(a), "type"), positional("text"))
     add("key", with_settle(lambda a: (a_key if a.platform == "android" else i_key)(a), "key"),
         lambda p: p.add_argument("name", choices=["back", "home", "enter", "backspace"]))
+    add("network", cmd_network, lambda p: p.add_argument("mode", choices=["off", "on", "slow", "flaky"]))
+    add("permission", cmd_permission, positional("app"),
+        lambda p: p.add_argument("action", choices=["grant", "revoke"]),
+        lambda p: p.add_argument("name", choices=sorted(PERMISSIONS)))
+    add("kill", cmd_kill, positional("app"))
+    add("open-url", with_settle(cmd_open_url, "open-url"), positional("url"))
+    add("rotate", cmd_rotate, lambda p: p.add_argument("orientation", choices=["landscape", "portrait"]))
+    add("battery", cmd_battery, lambda p: p.add_argument("level", choices=["low", "normal"]))
+    add("timezone", cmd_timezone, positional("zone"))
     return ap
 
 

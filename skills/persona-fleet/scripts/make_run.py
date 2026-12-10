@@ -2,6 +2,7 @@
 """Build a run folder for the `devices` and `feature` modes of persona-fleet.
 
     make_run.py devices <run_dir> --task "..." [--platforms ios,android] [--quick | --full]
+                        [--criteria connectivity,purchases,...|all] [--sandbox-payments]
     make_run.py feature <run_dir> --brief "..." [--bug] [--step "..." ...] [--expected "..."] [--actual "..."]
                         [--platforms ios,android]
 
@@ -17,7 +18,12 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MATRIX = os.path.join(HERE, "..", "references", "device-matrix.json")
+CRITERIA = os.path.join(HERE, "..", "..", "persona-tester", "references", "criteria.json")
 PLATFORMS = ("ios", "android")
+BASELINE = {"form": "phone", "font_scale": 1.0, "theme": "light", "network": "normal", "increase_contrast": False}
+TEST_PAYMENT = ("Test payments only. Stripe test card 4242 4242 4242 4242, any future expiry, any CVC "
+                "(declined: 4000 0000 0000 0002). For a store sandbox use only the test account or the StoreKit or "
+                "Play test setup of this project. Never a real card.")
 
 
 def die(msg):
@@ -51,21 +57,87 @@ def summary(run_dir, personas, skipped):
         "run_dir": run_dir,
         "count": len(personas),
         "testers": [{"id": p["id"], "platform": p["platform"], "form": p["device"]["form"],
-                     "setting": p.get("setting", "")} for p in personas],
+                     "setting": p.get("setting", ""), "criteria": len(p.get("criteria", [])),
+                     "criteria_left_out": [c["id"] + ": " + c["reason"] for c in p.get("criteria_skipped", [])]}
+                    for p in personas],
         "skipped": skipped,
     }
+
+
+def load_bundles(path=None):
+    with open(path or CRITERIA) as f:
+        return json.load(f)["bundles"]
+
+
+def pick_bundles(bundles, text):
+    """'connectivity,purchases' or 'all' -> the bundles, in file order."""
+    names = [t.strip().lower() for t in text.split(",") if t.strip()]
+    known = [b["id"] for b in bundles]
+    if names in (["all"], ["hard"]):
+        return list(bundles)
+    bad = [n for n in names if n not in known]
+    if not names or bad:
+        die("--criteria must be 'all' or some of: %s%s" % (", ".join(known), " (unknown: %s)" % ", ".join(bad) if bad else ""))
+    return [b for b in bundles if b["id"] in names]
+
+
+def split_criteria(bundle, plat, sandbox):
+    """(criteria this phone can check, criteria left out with the reason)."""
+    keep, left_out = [], []
+    for c in bundle["criteria"]:
+        entry = {"id": c["id"], "bundle": bundle["id"], "label": c["label"], "how": c["how"], "pass": c["pass"]}
+        allowed = c.get("platforms", list(PLATFORMS))
+        if plat not in allowed:
+            left_out.append(dict(entry, reason="not possible on %s" % {"ios": "iOS", "android": "Android"}[plat]))
+        elif "sandbox_payments" in c.get("needs", []) and not sandbox:
+            left_out.append(dict(entry, reason="needs a build with test payments (not confirmed)"))
+        else:
+            keep.append(entry)
+    return keep, left_out
+
+
+def criteria_testers(a, plats, skipped):
+    testers = []
+    for bundle in pick_bundles(load_bundles(), a.criteria):
+        for plat in plats:
+            keep, left_out = split_criteria(bundle, plat, a.sandbox_payments)
+            if not keep:
+                skipped.append("%s on %s (nothing in it can be checked there)" % (bundle["id"], plat))
+                continue
+            persona = {
+                "id": "criteria-%s" % bundle["id"] if len(plats) == 1 else "criteria-%s-%s" % (bundle["id"], plat),
+                "kind": "device",
+                "setting": "criteria-%s" % bundle["id"],
+                "profile": "Neutral criteria checker. Bundle: %s." % bundle["label"],
+                "goal": a.task.strip(),
+                "behaviors": ["Do the task once normally first, so you know what normal looks like",
+                              "Then work through the criteria in order and record pass or fail for each in findings.json",
+                              "Put every condition you changed back before the next criterion"],
+                "platform": plat,
+                "device": dict(BASELINE),
+                "criteria": keep,
+                "criteria_skipped": left_out,
+            }
+            if a.sandbox_payments and bundle["id"] == "purchases":
+                persona["sandbox_payments"] = True
+                persona["test_data"] = {"payment": TEST_PAYMENT}
+            testers.append(persona)
+    return testers
 
 
 def cmd_devices(a):
     if not a.task.strip():
         die("--task is required: what should every phone do?")
     plats = parse_platforms(a.platforms)
-    which = "quick" if a.quick else "full" if a.full else "standard"
+    if a.criteria:
+        pick_bundles(load_bundles(), a.criteria)   # fail early on a bad name
+    # criteria alone replace the settings matrix; add --quick or --full to run both
+    which = "quick" if a.quick else "full" if a.full else None if a.criteria else "standard"
     with open(a.matrix or MATRIX) as f:
         matrix = json.load(f)
     personas, skipped = [], []
     for cfg in matrix:
-        if which not in cfg.get("sets", []):
+        if which is None or which not in cfg.get("sets", []):
             continue
         allowed = cfg.get("platforms", list(PLATFORMS))
         for plat in plats:
@@ -86,6 +158,8 @@ def cmd_devices(a):
             if cfg.get("locale"):
                 persona["locale"] = cfg["locale"]
             personas.append(persona)
+    if a.criteria:
+        personas += criteria_testers(a, plats, skipped)
     if not personas:
         die("no settings selected")
     write_run(a.run_dir, personas)
@@ -160,6 +234,10 @@ def main():
     g = d.add_mutually_exclusive_group()
     g.add_argument("--quick", action="store_true", help="4 settings")
     g.add_argument("--full", action="store_true", help="all settings, including network (Android)")
+    d.add_argument("--criteria", help="criteria bundles to check (connectivity, purchases, interruptions, permissions, "
+                                      "environment) or 'all'; replaces the settings unless --quick or --full is also given")
+    d.add_argument("--sandbox-payments", action="store_true",
+                   help="the user confirmed this build uses test payments: the purchases bundle may complete a purchase")
     d.set_defaults(fn=cmd_devices)
 
     f = sub.add_parser("feature")

@@ -75,10 +75,11 @@ Lead:   6 of 6 finished. Top issues: ...  Full summary: persona-results/20261208
 |---|---|---|
 | `/persona-testers:test-init` | Does the tool know this app and this machine well enough to start? (once per project) | To confirm the app's facts, and optionally your ideal customer in one line |
 | `/persona-testers:test-personas` | Do my target customers get what they came for? | Your ideal customer and market (one line, plus an optional document) |
-| `/persona-testers:test-devices` | Does one task work on every phone setting: largest text, right-to-left, small screen, tablet, dark mode, offline? | The task, in one line |
+| `/persona-testers:test-devices` | Does one task work on every phone setting (largest text, right-to-left, small screen, tablet, dark mode), and does the app hold up under hard criteria (airplane mode, purchases, interruptions, permissions)? | The task, in one line |
 | `/persona-testers:test-feature "<what>"` | Does this feature work end to end? Does this bug report reproduce? | Nothing beyond the brief |
 
 Examples: `/persona-testers:test-personas ios`, `/persona-testers:test-devices quick open the calendar`,
+`/persona-testers:test-devices hard buy the premium plan`,
 `/persona-testers:test-feature bug: tapping Evening prayer crashes the app`.
 To use the short forms `/test-init`, `/test-personas`, `/test-devices` and `/test-feature` without installing
 the plugin, copy the skills and commands into a project with the sync script, and run it again after every update:
@@ -99,10 +100,34 @@ ignored by git.
 | Mode | What you get |
 |---|---|
 | **Personas** | About 4 testers built from your customer and their market, plus 2 edge-case testers. Each tries to reach its goal and reports what got in the way. |
-| **Devices** | The same task on 6 phone settings (`quick`: 4, `full`: 8 with flaky and offline on Android). A pass or fail matrix, so you see which setting breaks what. |
+| **Devices** | The same task on 6 phone settings (`quick`: 4, `full`: 8 with flaky and offline on Android). A pass or fail matrix, so you see which setting breaks what. Add criteria words for the hard checks below. |
 | **Feature** | One tester per platform follows your brief, then tries a few variations. For a bug report it pulls out the steps, replays them one at a time and returns `reproduced`, `not reproduced` or `unclear` per platform, with how many steps it could replay. |
 
 </details>
+
+## Hard criteria
+
+Criteria are bundles of "what if it goes wrong" checks, built into the skills and run through `/test-devices`.
+Name a bundle (`connectivity`, `purchases`, `interruptions`, `permissions`, `environment`) or say `hard` for all
+five. One tester per bundle and phone does the task once normally, then works through the checklist and answers a
+plain pass or fail for each, with a screenshot. They replace the settings matrix; add `quick` or `full` to run both.
+
+| Bundle | Checks |
+|---|---|
+| `connectivity` | Opens in airplane mode, connection lost mid-task, recovery when it returns (no lost input, no double submit), slow and flaky connection |
+| `purchases` | Price and terms clear before paying, cancelling at the pay sheet, restore purchases, paying offline, app killed at the pay step; with test payments also a declined card and a completed purchase that unlocks and survives a restart |
+| `interruptions` | Leave and return, the system killing the app, rotation, double-tapping the main button |
+| `permissions` | Saying no at the prompt, access taken away while using the app |
+| `environment` | Low battery, time-zone change, a deep link from a cold start, long, empty and odd text |
+
+The iOS Simulator cannot cut the network, rotate, drain a battery or change time zone, and has no switch for the
+camera or notification permission. Those checks run on Android and show as "n/a: not possible on iOS" on iOS,
+never as a pass. **Purchases never use real money:** testers stop at the pay sheet unless you confirm the build uses
+test payments (a StoreKit test file, a Play license tester, Stripe test keys). Then, in that bundle only, they may
+finish a purchase with a published test card.
+
+The criteria live in [`skills/persona-tester/references/criteria.json`](skills/persona-tester/references/criteria.json):
+add your own by copying an entry.
 
 ## Findings you can trust
 
@@ -141,7 +166,8 @@ Simulators and emulators are heavy. Before booting anything the lead runs a capa
   phone's settings reset in between.
 - It never installs, builds or downloads without asking, and tells you the size first.
 - It only shuts down devices it started itself, and asks before touching one you already have open.
-- Testers use fake data only and stop before payments or anything irreversible.
+- Testers use fake data only and stop before payments or anything irreversible. The one exception is a test
+  purchase, and only after you confirm the build uses test payments.
 
 ## How the personas are built
 

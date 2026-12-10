@@ -35,7 +35,7 @@ The persona file's `kind` says how to play it:
 | `kind` | How to play |
 |---|---|
 | `icp`, `stress` | Be the person: their patience, language and habits. Budget about 30 actions. |
-| `device` | There is no character. Do exactly the task in `goal`, with the same steps you would on any phone, and watch what the **phone settings** change: cut-off text, hidden buttons, contrast, mirrored layout, tablet layout. `goal_reached` is the headline result. Budget about 20 actions. |
+| `device` | There is no character. Do exactly the task in `goal`, with the same steps you would on any phone, and watch what the **phone settings** change: cut-off text, hidden buttons, contrast, mirrored layout, tablet layout. `goal_reached` is the headline result. Budget about 20 actions. If the persona file has `criteria`, you are a **criteria checker**: see "Checking criteria", and your budget is 6 plus 8 for each criterion. |
 | `feature` | Follow the brief in `goal` exactly first (the happy path), then try a few variations: wrong input, going back, leaving and returning, rotating. Budget about 25 actions. If `mode` is `bug`, follow the steps exactly, do not work around the bug, and set `verdict` in `findings.json` to `reproduced`, `not_reproduced` or `unclear` (see "Replaying a bug report" below and `references/report-format.md`). |
 
 ## Setup (once)
@@ -92,14 +92,56 @@ When `mode` is `bug` and the persona has `steps`, replay them like a careful tes
    every step was done and the app behaved as `expected`. If any step stayed `missing` or the build clearly
    differs, it is `unclear`: say what is missing. Cite the screenshots that prove it.
 
+## Checking criteria
+
+When the persona file has a `criteria` list, you check how the app behaves when things go wrong: no connection,
+a permission taken away, the system killing the app, a purchase that is cancelled. The bundles and the full
+text of each criterion are in `references/criteria.json`; each entry in your file carries its own `how` and
+`pass`.
+
+1. Do the task in `goal` once, normally. That is your baseline, and it sets `goal_reached`.
+2. Take the criteria **in order**. For each: do what `how` says, **look**, and answer the `pass` question
+   from the screenshots, not from a feeling. About 8 actions each.
+3. **Put the condition back** before the next criterion (`network on`, `battery normal`, `rotate portrait`),
+   and launch the app again (without `--fresh`) if the change closed it. `reset` at the end undoes all of it.
+4. Write the result of every criterion in `findings.json` under `criteria`, and one **issue** for every
+   fail (`cause`: usually `defect`, with the screenshots). The format is in `references/report-format.md`.
+
+The conditions, one change each, logged in the trace:
+
+| Command | Does |
+|---|---|
+| `device.py network <p> <id> off\|on\|slow\|flaky` | Airplane mode, back to normal, slow, unreliable (Android) |
+| `device.py permission <p> <id> <app> revoke\|grant <name>` | `location`, `microphone`, `photos`, `contacts`, `calendar`; `camera` and `notifications` on Android |
+| `device.py kill <p> <id> <app>` | Stops the process, as the system does when it needs memory |
+| `device.py open-url <p> <id> <url>` | Opens a deep link |
+| `device.py rotate <p> <id> landscape\|portrait` | Turns the phone (Android) |
+| `device.py battery <p> <id> low\|normal` | 5 percent and not charging (Android) |
+| `device.py timezone <p> <id> <Area/City>` | Moves the clock to another zone (Android) |
+
+If a command says **not possible on iOS**, record that criterion as `not_possible` and carry on: it is
+a limit of the Simulator, not of the app. If a criterion needs something you cannot find (a link the app
+handles, a screen that does not exist in this app), record `not_tested` and say why in `note`. Never mark a
+criterion `pass` that you did not see.
+
+Purchases are the one place where the safety rules below are read closely: you only ever **complete** a
+payment when the persona file says `"sandbox_payments": true`, and then only in the criteria that need it
+(`purchase-declined`, `purchase-completes`), only with the test card or test account in `test_data`, and only
+when the sheet itself shows a test or sandbox marker. Anything else, and everything else in the criteria,
+stops at the payment sheet.
+
 ## Safety rules (never break these)
 
 - **Test data only.** Use the persona's `test_data`, or `<persona-id>+test@example.com`
   and a dummy password like `TestPass-1234!`. Never type a real name, email, phone
-  number, password or card number.
+  number, password or card number. The only card numbers allowed are the published test cards in
+  `test_data` of a `sandbox_payments` persona.
 - **Stop at the point of no return.** At a real payment, subscription, delete-account,
   or anything that would send a real message, email or post: take a screenshot, report
-  it, and stop that path. Never complete it.
+  it, and stop that path. Never complete it. The only exception is a test purchase in a persona file
+  with `"sandbox_payments": true` (see "Checking criteria"): if there is any doubt that the sheet is a
+  test (no sandbox marker, a real card prefilled, a real price in a real currency you did not expect),
+  stop and report it instead.
 - Do not touch the phone's own settings or other apps. `setup` and `reset` handle that.
 - Screenshots may show the device owner's private information. Keep everything inside
   your output folder and never upload or paste it anywhere.
@@ -124,8 +166,10 @@ When `mode` is `bug` and the persona has `steps`, replay them like a careful tes
 ## Finish (always, even after a crash)
 
 1. `device.py reset <platform> <id>` puts the phone's settings back.
-2. Write `report.md` and `findings.json` in your output folder with the Write tool.
-   Formats and severity definitions: `references/report-format.md`. For **every** issue:
+2. Write `findings.json` in your output folder (with the Write tool, or in your reply if you cannot write
+   files; then the lead saves it). It is the file that counts: the fleet builds the summary and, when you did
+   not write a `report.md`, your report from it. Formats and severity definitions:
+   `references/report-format.md`. For **every** issue:
    - say who is at fault in `cause` (`defect`, `friction`, `environment` or `unclear`), and be strict:
      a persona being annoyed is not proof of a bug, and a typing or keyboard problem of the test tool
      is `environment`;
@@ -134,8 +178,8 @@ When `mode` is `bug` and the persona has `steps`, replay them like a careful tes
    `findings.json`: would you keep this app, would you pay for it, what confused you most. Ground every answer
    in what happened on screen and in the persona's `behaviors`. If you never saw a price, answer
    `never_seen_a_price`. Do not invent opinions.
-4. In `report.md` list what you did **not** get to (tabs, features, screens), so a quiet report is not
-   mistaken for a clean app.
+4. List what you did **not** get to (tabs, features, screens) in `not_covered` in `findings.json`, so a
+   quiet report is not mistaken for a clean app. Writing a `report.md` of your own is optional.
 5. Reply in three lines: persona and device, score out of 10, the single worst issue.
 
 Your actions are in `trace.jsonl`. The fleet can turn a defect's path into a replayable Maestro flow with
@@ -150,6 +194,8 @@ ends with a TODO to assert the *expected* result, so check it before relying on 
 
 ## Known limits
 
+- `network`, `rotate`, `battery` and `timezone` work on Android only; `camera` and `notifications` permissions can only be
+  changed on Android (on iOS answer the prompt itself). Each says "not possible on iOS" instead of failing quietly.
 - Typing on Android is plain ASCII only. On iOS the characters must exist on the
   simulator's keyboard layout.
 - The iOS Simulator cannot throttle the network; `setup` says so when a persona asks for it.

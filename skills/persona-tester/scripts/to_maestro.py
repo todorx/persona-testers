@@ -83,6 +83,10 @@ def convert(step):
         return ["# tap with no label or position: skipped"]
     if a == "type":
         return ["- inputText: %s" % q(step.get("text", ""))]
+    if a == "open-url":
+        return ["- openLink: %s" % q(step.get("url", ""))]
+    if a == "kill":
+        return ["- stopApp"]
     if a == "scroll":
         d = step.get("direction")
         return ["- scroll"] if d == "down" else ["- swipe:", "    direction: %s" % DIRECTION.get(d, "UP")]

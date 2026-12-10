@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 persona-results/
 node_modules/
+
+# your own list of projects for scripts/sync.py (personal paths)
+.sync-projects

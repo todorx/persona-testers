@@ -1,4 +1,4 @@
-# Mode: personas (`/test`)
+# Mode: personas (`/test-personas`)
 
 Question it answers: **do my target customers get what they came for?**
 
@@ -9,7 +9,7 @@ Follow `references/icp-intake.md`. In short:
 1. "Do you have a document about your customers (brief, pitch, personas)? Give me the path or say skip."
 2. "Who is your ideal customer, and in which country or market? One line is fine."
 
-If `.persona-testers/icp.md` exists in the project, show its first lines instead and ask "Still right?"
+If `.persona-testers/icp.md` exists in the project (`/test-init` can save it), show its first lines instead and ask "Still right?"
 
 Read the document and the app (README, store listing, onboarding text, translations) to fill gaps.
 If the user says "you decide", infer from the app and say what you assumed.

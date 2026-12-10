@@ -9,10 +9,11 @@ not written: AI personas explore the app on real simulators and emulators.
 ## Goals
 
 - Two skills: a **worker** (one tester, one phone) and a **fleet** (many testers, safely).
-- Three modes of the fleet, one command each, because they answer different questions: **personas**
-  (`/test`: do my customers get what they came for?), **devices** (`/test-devices`: does one task
+- Three test modes of the fleet, one command each, because they answer different questions: **personas**
+  (`/test-personas`: do my customers get what they came for?), **devices** (`/test-devices`: does one task
   work on every phone setting?) and **feature** (`/test-feature`: does this feature work, does this
-  bug reproduce?). The modes share the worker, the capacity check and the summary.
+  bug reproduce?). The modes share the worker, the capacity check and the summary. A fourth, **init**
+  (`/test-init`), sets a project up once.
 - **Never crash the user's computer.** Measure capacity before booting anything; never
   run more phones than the measurement allows; never download or install without asking.
 - Personas come from the user's **ideal customer** and their market, plus a fixed set of
@@ -50,8 +51,19 @@ set because customer-shaped personas miss text-size, right-to-left and small-scr
 - Capacity is computed from available RAM (not total), swap and memory pressure, CPU cores, and
   the real size of emulators already running. The verdict is binding.
 - Workers use test data only and stop before payments or other irreversible steps.
-- Results are plain files (`personas.json`, per-persona `report.md` and `findings.json`,
-  `SUMMARY.md`) kept in `persona-results/` and ignored by git.
+- Results are plain files (`personas.json`, per-persona `findings.json` and `report.md`,
+  `SUMMARY.md`) kept in `persona-results/` and ignored by git. `findings.json` is the source of truth:
+  workers in a restricted harness cannot always write `report.md`, so the merge makes it from the findings
+  (marked as generated, and never overwriting one a tester wrote).
+- **Duplicates are merged by word overlap, conservatively.** Titles are reduced to stems and a few
+  synonyms (cut off = clipped), and an issue joins a group when it is similar enough to the group's members
+  on average (so a chain of loosely related titles cannot become one issue) and shares at least two words.
+  On 50 real titles from an 8-tester run, hand-labelled, this cut 47 rows to 33 with no wrong merge; the
+  threshold sits in the band where precision stayed at 100%. Merging two different problems hides one, which
+  is worse than leaving a duplicate, so a merged row lists how the others worded it.
+- **`--fresh` really means fresh.** On iOS the simulator's preferences daemon keeps old values in memory
+  after the app's files are deleted, so it is restarted too; on Android clearing the app also drops the
+  per-app language `setup` gave it, so the language is applied again.
 
 - **Who is at fault is part of every finding** (`cause`: defect, friction, environment, unclear). A
   simulated user's frustration is not proof of a bug; friction is shown apart and test-setup problems
@@ -74,6 +86,28 @@ set because customer-shaped personas miss text-size, right-to-left and small-scr
 - **A finding can become a test.** The trace converts to a Maestro flow up to the screen where the
   problem showed. We chose Maestro because its flows are plain YAML and run without a model. The flow is
   a draft: the expected result still has to be asserted by a person.
+- **Setup is one command, and the others cannot skip it.** `/test-init` checks the tools, records the app's
+  facts in `.persona-testers/app.md` and keeps `persona-results/` out of git. Every other mode starts with a
+  gate in the fleet skill (not in each command file, so plugin and copied commands behave the same): if
+  `app.md` is missing it runs init first and then carries on with what the user asked for. `app.md` is the
+  marker because the fleet already trusted it, so a project that has one needs no migration. The facts that
+  files can state (ids, versions, languages, existing builds, the gitignore line) come from a tested script;
+  the model only adds what needs reading (who the app is for, accounts, payments).
+
+- **Hard conditions are criteria, bundled in the skills.** A criterion is a plain pass/fail question with the
+  steps to apply a condition (airplane mode, a revoked permission, a killed process). They live in one file
+  (`persona-tester/references/criteria.json`) and run through `/test-devices` as bundles: one tester per bundle
+  and phone does the task once, then the checklist, because applying a condition on a phone already set up is
+  cheaper than a new tester per check. The conditions are `device.py` commands that record what they changed
+  so `reset` puts it back. Where the iOS Simulator cannot do a thing (network, rotation, battery, time zone,
+  the camera and notification switches) the command fails with "not possible on iOS" and the summary shows n/a,
+  because a quiet pass would be a lie. No new command: the question is the same as devices mode, "does it hold
+  up", with more conditions.
+- **Purchases stop at the pay sheet unless the user confirms test payments.** Real payments stay forbidden.
+  Checking a price, cancelling, restoring and failing offline never need a charge. Completing a purchase is
+  allowed only with `--sandbox-payments` (the user said the build uses a StoreKit test file, a Play license
+  tester or Stripe test keys), only for the purchases bundle, only with a published test card, and the tester
+  stops if the sheet shows no test marker. The flag is the lead's to set, never the tester's.
 
 ## Prior art
 

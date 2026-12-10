@@ -70,6 +70,8 @@ table.
 After the user confirms, offer once: "Save this customer profile so next time I only ask if
 it's still right?" Save it as `.persona-testers/icp.md` in the project: a few lines in the
 user's own words plus the confirmed assumptions.
+(`/test-init` may already have saved the user's one-line answer there. Then show it, ask "Still right?",
+and only ask the other question if it is missing.)
 
 ## A good draft to show
 

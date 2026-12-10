@@ -1,0 +1,170 @@
+{
+  "bundles": [
+    {
+      "id": "connectivity",
+      "label": "Connection loss and recovery",
+      "criteria": [
+        {
+          "id": "offline-launch",
+          "label": "Opens with no connection",
+          "platforms": ["android"],
+          "how": "Run `network off` (airplane mode), then `launch` the app without --fresh and walk the first screens of the task.",
+          "pass": "The app opens and shows what it can, or says clearly that it is offline. No crash, no endless spinner, no blank screen."
+        },
+        {
+          "id": "offline-midtask",
+          "label": "Connection lost in the middle of the task",
+          "platforms": ["android"],
+          "how": "Start the task. Just before the step that needs the network (a save, a send, a load), run `network off`, then tap it.",
+          "pass": "The app says what happened, keeps what the user typed, and does not crash, freeze or pretend it worked."
+        },
+        {
+          "id": "offline-recovery",
+          "label": "Recovers when the connection returns",
+          "platforms": ["android"],
+          "how": "Straight after the previous criterion run `network on`, wait a few seconds, then retry the step or pull to refresh.",
+          "pass": "It recovers without a restart, without losing the user's input, and without doing the action twice."
+        },
+        {
+          "id": "slow-and-flaky",
+          "label": "Slow and unreliable connection",
+          "platforms": ["android"],
+          "how": "Run `network slow` and do the task, then `network flaky` and do it again. Finish with `network on`.",
+          "pass": "Loading states show, a button cannot be pressed twice by accident, and nothing fails silently or times out without a message."
+        }
+      ]
+    },
+    {
+      "id": "purchases",
+      "label": "Buying: paywall, payment, restore",
+      "criteria": [
+        {
+          "id": "paywall-clear",
+          "label": "Price and terms are clear before paying",
+          "how": "Go to the screen where the app asks for money (paywall, upgrade, checkout). Do not pay.",
+          "pass": "Price, billing period or total, and what the user gets are visible without hunting. There is a way to close it or keep the free option, and the terms or cancellation rules can be reached."
+        },
+        {
+          "id": "purchase-cancel",
+          "label": "Cancelling at the payment sheet changes nothing",
+          "how": "Start the purchase, reach the system or card sheet, then cancel or close it. Never confirm.",
+          "pass": "The app returns to where the user was, nothing is unlocked, there is no error loop, and the user can try again."
+        },
+        {
+          "id": "purchase-restore",
+          "label": "Restore purchases exists and answers",
+          "how": "Find Restore purchases (settings or the paywall) and tap it without having bought anything.",
+          "pass": "The control exists and answers clearly, for example that there is nothing to restore. It does not do nothing and does not crash."
+        },
+        {
+          "id": "purchase-offline",
+          "label": "Paying with no connection",
+          "platforms": ["android"],
+          "how": "Reach the pay step, run `network off`, tap buy. Then `network on` and look again. Never confirm a payment.",
+          "pass": "A clear message, nothing charged or unlocked, and the user can retry once the connection is back."
+        },
+        {
+          "id": "purchase-interrupted",
+          "label": "App killed at the payment step",
+          "how": "Reach the payment sheet without confirming, run `kill`, then `launch` without --fresh and look at the premium state.",
+          "pass": "Nothing shows as bought that was not bought, the app does not crash or loop, and the user can start the purchase again."
+        },
+        {
+          "id": "purchase-declined",
+          "label": "A declined card is handled",
+          "needs": ["sandbox_payments"],
+          "how": "Pay with the test card that is declined (Stripe: 4000 0000 0000 0002, or the failure option of the StoreKit or Play test setup).",
+          "pass": "A clear message, nothing unlocked, and the user can try another card."
+        },
+        {
+          "id": "purchase-completes",
+          "label": "A completed purchase unlocks what was sold",
+          "needs": ["sandbox_payments"],
+          "how": "Pay with the test card or test account in test_data (Stripe: 4242 4242 4242 4242, any future date, any CVC). Check the unlock, then `kill` and `launch` without --fresh.",
+          "pass": "The unlock shows at once and survives the restart, a confirmation or receipt appears, the amount equals the price shown before, and buying again is blocked or makes sense."
+        }
+      ]
+    },
+    {
+      "id": "interruptions",
+      "label": "Interruptions and rough handling",
+      "criteria": [
+        {
+          "id": "background-return",
+          "label": "Leaving and coming back in the middle of the task",
+          "how": "Stop halfway through a step with something entered. Press `key home`, wait 10 seconds, then `launch` without --fresh.",
+          "pass": "The user is on the same screen with their input intact."
+        },
+        {
+          "id": "process-death",
+          "label": "The system kills the app mid-task",
+          "how": "Halfway through the task press `key home`, run `kill`, then `launch` without --fresh.",
+          "pass": "The app starts without a crash, in a sensible place, with no sign-in loop or corrupt screen. Unsaved input may be lost only if the app does not claim to keep it."
+        },
+        {
+          "id": "rotation",
+          "label": "Rotating the phone",
+          "platforms": ["android"],
+          "how": "On a screen with content and on a form: `rotate landscape`, look, `rotate portrait`, look.",
+          "pass": "No crash, no lost input, and nothing cut off or overlapping in either orientation."
+        },
+        {
+          "id": "double-tap",
+          "label": "Tapping the main button twice, fast",
+          "how": "On the step that saves, sends or buys, tap the button twice in a row with two `tap` commands and no look between them (never on a real payment: use the step just before it).",
+          "pass": "The action happens once. No duplicate entry, double message or double navigation."
+        }
+      ]
+    },
+    {
+      "id": "permissions",
+      "label": "Permissions: denied and taken away",
+      "criteria": [
+        {
+          "id": "deny-at-prompt",
+          "label": "Says no at the permission prompt",
+          "how": "Launch with --fresh and use the feature that asks for access (location, camera, notifications, photos, microphone). Tap Don't Allow or Deny.",
+          "pass": "The app explains what is missing and offers another way or a path to Settings. It does not ask again in a loop, crash or show a blank screen."
+        },
+        {
+          "id": "revoked-while-using",
+          "label": "Access taken away after it was given",
+          "how": "Use a feature with access granted. Run `permission revoke` for it (location, microphone, photos, contacts or calendar; camera and notifications on Android only), return to the app (`launch` without --fresh if it closed) and use the feature again.",
+          "pass": "Same as above: explained, with another way offered, and no crash."
+        }
+      ]
+    },
+    {
+      "id": "environment",
+      "label": "Awkward conditions and input",
+      "criteria": [
+        {
+          "id": "low-battery",
+          "label": "Low battery",
+          "platforms": ["android"],
+          "how": "Run `battery low` (5 percent, not charging) and do the task. Finish with `battery normal`.",
+          "pass": "The task still works, and nothing important is switched off without saying why."
+        },
+        {
+          "id": "timezone-change",
+          "label": "The time zone changes",
+          "platforms": ["android"],
+          "how": "Run `timezone Pacific/Kiritimati`, reopen the app and look at anything with dates, times or streaks. Then `timezone Pacific/Pago_Pago` and look again.",
+          "pass": "Dates and times are right for the zone, nothing says tomorrow or yesterday by mistake, and streaks and reminders do not break."
+        },
+        {
+          "id": "deep-link",
+          "label": "A link opens the app from a cold start",
+          "how": "Launch with --fresh, press `key home`, then `open-url` with a link the app handles (see app.md or the app's own share links). If you cannot find one, record not_tested and say so.",
+          "pass": "It lands on the linked screen, or on sign-in and then the linked screen. No crash, no dead end."
+        },
+        {
+          "id": "odd-input",
+          "label": "Odd text in the main field",
+          "how": "In the task's main text field try, one at a time: 300 characters, only spaces, nothing at all, and <>&\"' symbols, then submit each.",
+          "pass": "No crash, sensible messages, and nothing cut off or broken by the long text."
+        }
+      ]
+    }
+  ]
+}

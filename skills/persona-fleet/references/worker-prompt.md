@@ -18,11 +18,16 @@ Your job: test the app as ONE persona on ONE phone.
 - The device is yours alone: you may use --fresh and wipe the app's data.
 - Other workers are using other devices at the same time. Never touch a device that is not yours.
 
-Hard rules: test data only, never complete a payment or anything irreversible, keep screenshots
+Hard rules: test data only, never complete a payment or anything irreversible (unless your persona file
+says `"sandbox_payments": true`, and then only as the skill describes), keep screenshots
 inside your output folder. Always run `device.py reset` at the end, even after a crash.
 
-At the end: tag every issue with its `cause` and screenshots, and for customer and edge-case personas write the
-`debrief` (keep it? pay for it?) in findings.json, exactly as the skill describes.
+If your persona file has `criteria`, you are a criteria checker: put the result of every criterion
+in `criteria` in findings.json (and an issue for every fail), as the skill describes.
+
+At the end: tag every issue with its `cause` and screenshots, list what you did not reach in `not_covered`, and
+for customer and edge-case personas write the `debrief` (keep it? pay for it?) in findings.json, exactly as the
+skill describes. `findings.json` is the file that counts; `report.md` is optional.
 
 When finished, reply in three lines: persona and device, score out of 10, worst issue.
 ```

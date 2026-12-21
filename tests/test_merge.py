@@ -16,6 +16,40 @@ def write(path, data):
 
 
 class MergeTest(unittest.TestCase):
+    def test_launch_verdict_tracks_planned_checks(self):
+        with tempfile.TemporaryDirectory() as run:
+            planner = os.path.join(os.path.dirname(SCRIPT), "make_run.py")
+            subprocess.run([sys.executable, planner, "launch", run, "--platforms", "android",
+                            "--journey", "Save draft"], check=True, capture_output=True)
+            with open(run + "/personas.json") as f:
+                plans = json.load(f)
+            self.assertEqual(len(plans), 5)
+            self.assertTrue(any("Save draft" in p["checks"] for p in plans))
+            self.assertIn("INCOMPLETE", self.run_merge(run)[1])
+            for p in plans:
+                checks = {k: {"result": "pass", "evidence": "shot 03"} for k in p["checks"]}
+                write(run + "/" + p["id"] + "/findings.json", {"checks": checks})
+            self.assertIn("PLANNED CHECKS PASSED", self.run_merge(run)[1])
+            path = run + "/billing-android/findings.json"
+            with open(path) as f:
+                data = json.load(f)
+            check = data["checks"]["successful purchase and entitlement"]
+            for result, evidence, verdict in [
+                ("pass", "", "INCOMPLETE"), ("blocked", "no sandbox", "INCOMPLETE"),
+                ("fail", "still locked", "HOLD")]:
+                check.update(result=result, evidence=evidence)
+                write(path, data)
+                self.assertIn(verdict, self.run_merge(run)[1])
+
+    def test_interruptions(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/ios/findings.json", {"interruptions": [
+                {"event": "ring", "checkpoint": "draft", "result": "unsupported", "evidence": "no modem"}]})
+            _, report = self.run_merge(run)
+            self.assertIn("ring during draft", report)
+            self.assertIn("unsupported", report)
+            self.assertIn("no modem", report)
+
     def run_merge(self, run):
         r = subprocess.run([sys.executable, SCRIPT, run], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)

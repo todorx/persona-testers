@@ -1,6 +1,6 @@
 ---
 name: persona-fleet
-description: Test a mobile app (iOS and/or Android) on local simulators and emulators with a team of AI testers. Three modes. personas (default, /test): realistic users built from the ideal customer. devices (/test-devices): the same task across phone settings such as largest text, right-to-left, small screen, tablet, dark mode, offline. feature (/test-feature): one feature end to end, or reproduce a bug report. Checks the computer has capacity first, never starts more phones than it can handle, runs persona-tester workers in safe batches and merges the findings into one summary. After a run it also answers follow-up questions to a persona ("why did Marija stop?") from the saved results, with no phone needed.
+description: Test mobile apps on local iOS simulators and Android emulators. Run pre-launch QA including payments and subscriptions (/test-launch), realistic customer personas (/test), compare device settings (/test-devices), or check features and reproduce bugs (/test-feature), including deep interruption testing with incoming calls, airplane mode and recovery. Schedule workers within machine capacity, merge reports and answer follow-up questions from saved runs.
 ---
 
 # Persona fleet
@@ -14,9 +14,10 @@ clear summary. `<skill dir>` below means the folder that contains this SKILL.md 
 
 | Mode | Triggered by | Question it answers | Plan step |
 |---|---|---|---|
+| **launch** | `/test-launch`, "ready to ship?", "test everything before launch" | What failed and what remains unverified? | `references/mode-launch.md` |
 | **personas** (default) | `/test`, "test my app with personas" | Do my target customers get what they came for? | `references/mode-personas.md` |
 | **devices** | `/test-devices`, "check text sizes / languages / small screens" | Does the same task work on every phone setting? | `references/mode-devices.md` |
-| **feature** | `/test-feature`, "check this feature", "reproduce this bug" | Does this one feature work, or does this bug reproduce? | `references/mode-feature.md` |
+| **feature** | `/test-feature`, "deep test", "check this feature", "reproduce this bug" | Does this one feature work, or does this bug reproduce? | `references/mode-feature.md` |
 
 A finished run can also be questioned: "why did Marija stop?", "ask everyone what confused them".
 That is not a mode and needs no phone: follow `references/follow-up.md` and skip steps 1 to 5.
@@ -30,7 +31,7 @@ or a feature description) goes to the mode's plan step.
 Keep it short. The user wants results, not plumbing.
 
 - Never explain RAM, adb, AXe or simulators unless something is blocking.
-- Ask only what the mode file says (at most a couple of short questions), one "go" on the plan,
+- Ask only what the mode file says (at most a couple of short questions), one "go" on the plan except launch mode,
   and a yes/no before any install, build or download.
 - Say what you are doing in one line at a time. No tool output dumps.
 
@@ -71,9 +72,9 @@ If a recent build exists, offer to use it. If a build is needed, ask once, then 
 
 Follow the mode's file from the table above. It ends with a run folder
 `persona-results/<YYYYMMDD-HHMM>/` that contains `personas.json` (every tester) and, per tester, a
-folder with `persona.json`, plus a plan the user has approved with "go". Add `persona-results/` to
+folder with `persona.json`, plus a plan the user has approved with "go" or requested via launch mode. Add `persona-results/` to
 `.gitignore` if the project uses git. Always show the time estimate:
-`ceil(testers / slots) x ~8 minutes` (about 6 for devices mode).
+`ceil(testers / slots) x ~8 minutes` (about 6 for devices mode, allow 32 for launch).
 
 ## 4. Pick devices
 
@@ -91,6 +92,8 @@ folder with `persona.json`, plus a plan the user has approved with "go". Add `pe
 Wave size = the slot count from step 1 (use `slots.mixed` when a wave mixes platforms). Testers
 queue behind devices: 6 testers on 2 devices is 3 waves. Reuse a device by resetting it, never by
 booting more.
+
+If a worker fails to reset or exits early, retry device.py reset on its assigned device before reuse. If cleanup fails, exclude that device and report the failure.
 
 For each wave:
 
@@ -125,7 +128,7 @@ Tell the user progress in one line per wave ("Wave 2 of 3 done, 4 of 6 testers")
 ## Guardrails
 
 - The preflight verdict is binding: never run more phones than `slots` allows.
-- Workers only use test data and stop before payments or anything irreversible (the worker skill
+- Workers only use test data and stop before real or uncertain payments or anything irreversible (the worker skill
   enforces this; repeat it in each worker prompt).
 - Results stay local. Screenshots can contain private data from the device.
 - Windows is not supported (iOS needs macOS; the scripts target macOS and Linux).

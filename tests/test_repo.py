@@ -42,15 +42,15 @@ class Layout(unittest.TestCase):
 
     def test_commands_have_descriptions_and_name_a_mode(self):
         names = sorted(os.path.basename(f)[:-3] for f in glob.glob(os.path.join(ROOT, "commands", "*.md")))
-        self.assertEqual(names, ["test", "test-devices", "test-feature"])
-        for name, mode in (("test", "personas"), ("test-devices", "devices"), ("test-feature", "feature")):
+        self.assertEqual(names, ["test", "test-devices", "test-feature", "test-launch"])
+        for name, mode in (("test", "personas"), ("test-devices", "devices"), ("test-feature", "feature"), ("test-launch", "launch")):
             path = os.path.join(ROOT, "commands", name + ".md")
             self.assertIn("description", frontmatter(path))
             self.assertIn("**%s** mode" % mode, read(path))
 
     def test_every_mode_has_a_reference_file(self):
         text = read(os.path.join(ROOT, "skills", "persona-fleet", "SKILL.md"))
-        for mode in ("personas", "devices", "feature"):
+        for mode in ("personas", "devices", "feature", "launch"):
             self.assertTrue(os.path.exists(os.path.join(ROOT, "skills", "persona-fleet", "references", "mode-%s.md" % mode)))
             self.assertIn("references/mode-%s.md" % mode, text)
 

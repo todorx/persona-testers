@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a run folder for the `devices` and `feature` modes of persona-fleet.
+"""Build a run folder for the devices, feature and launch modes of persona-fleet.
 
     make_run.py devices <run_dir> --task "..." [--platforms ios,android] [--quick | --full]
     make_run.py feature <run_dir> --brief "..." [--bug] [--step "..." ...] [--expected "..."] [--actual "..."]
@@ -137,6 +137,8 @@ def cmd_feature(a):
             "device": {"form": "phone", "font_scale": 1.0, "theme": "light", "network": "normal",
                        "increase_contrast": False},
         }
+        if a.deep and not a.bug:
+            persona["deep"] = True
         if steps:
             persona["steps"] = [{"n": i, "do": s} for i, s in enumerate(steps, 1)]
         if expected:
@@ -148,9 +150,50 @@ def cmd_feature(a):
     print(json.dumps(summary(a.run_dir, personas, []), indent=2))
 
 
+LAUNCH = {
+    "account": ["first launch and onboarding", "sign-up and login", "invalid credentials and recovery",
+                "session persistence and logout", "account switching and private data isolation"],
+    "journeys": ["primary journey", "all navigation and secondary actions", "empty and invalid input",
+                 "save, edit and reload", "settings, help and legal links"],
+    "billing": ["all paywall entry points and dismissal", "plan, trial, currency and renewal terms",
+                "purchase and subscribe buttons", "cancel checkout", "decline and retry",
+                "pending payment and duplicate prevention", "successful purchase and entitlement",
+                "restore purchases and relaunch", "manage plan, cancellation and expiry"],
+    "recovery": ["draft background and return", "interrupted request and reconnection",
+                 "incoming call during work", "restart and persisted data", "slow response and retry"],
+    "device": ["large text and keyboard", "dark theme contrast", "accessible controls and focus",
+               "permission denial and recovery", "deep links and notification routing"],
+}
+
+
+def cmd_launch(a):
+    personas = []
+    for platform in parse_platforms(a.platforms):
+        for suite, checks in LAUNCH.items():
+            device = {"form": "phone", "font_scale": 1.0, "theme": "light", "network": "normal"}
+            if suite == "device":
+                device.update(font_scale=1.6, theme="dark")
+            personas.append({
+                "id": "%s-%s" % (suite, platform), "platform": platform, "device": device,
+                "kind": "feature", "mode": "launch", "suite": suite, "deep": True,
+                "goal": "Pre-launch %s checks. %s" % (suite, a.brief),
+                "checks": checks + (a.journey if suite == "journeys" else []),
+                "behaviors": ["Verify each assigned check and record evidence or a gap."],
+            })
+    write_run(a.run_dir, personas)
+    print(json.dumps(summary(a.run_dir, personas, []), indent=2))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
+
+    launch = sub.add_parser("launch")
+    launch.add_argument("run_dir")
+    launch.add_argument("--platforms", default="ios,android")
+    launch.add_argument("--brief", default="")
+    launch.add_argument("--journey", action="append", default=[])
+    launch.set_defaults(fn=cmd_launch)
 
     d = sub.add_parser("devices")
     d.add_argument("run_dir")
@@ -165,6 +208,7 @@ def main():
     f = sub.add_parser("feature")
     f.add_argument("run_dir")
     f.add_argument("--brief", required=True)
+    f.add_argument("--deep", action="store_true", help="exercise interruptions and recovery")
     f.add_argument("--bug", action="store_true", help="treat the brief as a bug report to reproduce")
     f.add_argument("--step", action="append", help="one step to reproduce (repeat for each step, in order)")
     f.add_argument("--expected", help="what should happen")

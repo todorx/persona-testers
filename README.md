@@ -61,10 +61,19 @@ Lead:   6 of 6 finished. Top issues: ...  Full summary: persona-results/20261208
 
 </details>
 
-## Three commands, three questions
+## Before launch
+
+Run `/persona-testers:test-launch` or ask “Test everything before launch, including subscriptions.”
+Five suites per platform cover accounts, core journeys, billing, interruption recovery and device
+accessibility. The agent discovers app-specific journeys and reports failures and missing evidence
+in SUMMARY.md. Transaction outcomes require isolated fixtures or an authorized verified sandbox.
+Without one, the agent checks safe controls and marks unverified purchases as blocked.
+
+## Commands
 
 | Command | Question it answers | It asks you |
 |---|---|---|
+| `/persona-testers:test-launch` | What could block release? | Optional critical journeys and sandbox details |
 | `/persona-testers:test` | Do my target customers get what they came for? | Your ideal customer and market (one line, plus an optional document) |
 | `/persona-testers:test-devices` | Does one task work on every phone setting: largest text, right-to-left, small screen, tablet, dark mode, offline? | The task, in one line |
 | `/persona-testers:test-feature "<what>"` | Does this feature work end to end? Does this bug report reproduce? | Nothing beyond the brief |
@@ -72,10 +81,10 @@ Lead:   6 of 6 finished. Top issues: ...  Full summary: persona-results/20261208
 Examples: `/persona-testers:test ios`, `/persona-testers:test-devices quick open the calendar`,
 `/persona-testers:test-feature bug: tapping Evening prayer crashes the app`.
 Copy `commands/*.md` into your project's `.claude/commands/` for the short forms `/test`, `/test-devices`
-and `/test-feature`.
+`/test-feature` and `/test-launch`.
 
 <details>
-<summary>The three modes, one by one</summary>
+<summary>Persona, device and feature modes</summary>
 
 | Mode | What you get |
 |---|---|
@@ -122,7 +131,7 @@ Simulators and emulators are heavy. Before booting anything the lead runs a capa
   phone's settings reset in between.
 - It never installs, builds or downloads without asking, and tells you the size first.
 - It only shuts down devices it started itself, and asks before touching one you already have open.
-- Testers use fake data only and stop before payments or anything irreversible.
+- Testers use fake data only and stop before real or uncertain payments or anything irreversible.
 
 ## How the personas are built
 
@@ -205,3 +214,11 @@ and separating bugs from a simulated person's frustration answers a warning in a
 ---
 
 Made by [todorx](https://github.com/todorx) · MIT license
+
+## Deep interruption testing
+
+Try `/persona-testers:test-feature deep test draft editing and sync during incoming calls and airplane mode`.
+For a broader sweep, ask to deep test the whole app. The fleet plans up to 100 actions per platform,
+checks recovery and lists skipped cases in the summary. Android emulators support simulated calls
+and airplane mode where available. Both platforms can background, resume and restart the app.
+Maestro replay requires manual interruption steps. See the [test matrix](skills/persona-tester/references/interruptions.md).

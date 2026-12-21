@@ -18,7 +18,7 @@ Your job: test the app as ONE persona on ONE phone.
 - The device is yours alone: you may use --fresh and wipe the app's data.
 - Other workers are using other devices at the same time. Never touch a device that is not yours.
 
-Hard rules: test data only, never complete a payment or anything irreversible, keep screenshots
+Hard rules: test data only, never complete a real or uncertain payment or anything irreversible, keep screenshots
 inside your output folder. Always run `device.py reset` at the end, even after a crash.
 
 At the end: tag every issue with its `cause` and screenshots, and for customer and edge-case personas write the

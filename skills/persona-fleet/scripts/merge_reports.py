@@ -277,6 +277,45 @@ def coverage_text(data):
     return text
 
 
+def launch_section(meta, results):
+    rows = []
+    failed = False
+    gap = False
+    for pid, plan in meta.items():
+        if plan.get("mode") != "launch":
+            continue
+        data = results.get(pid, {})
+        checks = data.get("checks")
+        if not isinstance(checks, dict):
+            checks = {}
+        passed = False
+        for name in plan["checks"]:
+            item = checks.get(name)
+            item = item if isinstance(item, dict) else {}
+            status = item.get("result")
+            evidence = item.get("evidence")
+            if not isinstance(evidence, str) or not evidence.strip():
+                evidence = "Missing evidence"
+                if status != "fail":
+                    status = "untested"
+            if status not in ("pass", "fail", "blocked", "unsupported", "n/a"):
+                status = "untested"
+            failed |= status == "fail"
+            passed |= status == "pass"
+            gap |= status in ("blocked", "unsupported", "untested")
+            rows.append("- %s / %s — **%s** — %s" % (pid, name, status, evidence))
+        if not passed and plan["suite"] != "billing":
+            gap = True
+    if not rows:
+        return []
+    serious = [i for data in results.values() for i in issues_of(data)
+               if sev(i.get("severity")) in ("major", "blocker")]
+    failed |= any(i.get("cause") == "defect" for i in serious)
+    gap |= bool(serious)
+    verdict = "HOLD" if failed else "INCOMPLETE" if gap else "PLANNED CHECKS PASSED"
+    return ["## Pre-launch review — " + verdict, ""] + rows + [""]
+
+
 def render(run_dir, meta, results, incomplete, groups):
     total = len(results)
     main, friction, environment = split_groups(groups)
@@ -295,11 +334,24 @@ def render(run_dir, meta, results, incomplete, groups):
     if incomplete:
         out.append("**%d persona(s) did not finish:** %s" % (len(incomplete), ", ".join(incomplete)))
     out.append("")
+    out += launch_section(meta, results)
     kinds = {(meta.get(p) or {}).get("kind", "icp") for p in results}
     if results and kinds == {"device"}:
         out += matrix_section(meta, results)
     if any(d.get("verdict") for d in results.values()):
         out += verdict_section(meta, results)
+    checks = []
+    for pid, data in results.items():
+        rows = data.get("interruptions") or []
+        if not rows and (meta.get(pid) or {}).get("deep"):
+            checks.append("- %s — coverage missing" % pid)
+        for row in rows:
+            if isinstance(row, dict):
+                checks.append("- %s — %s during %s — **%s** — %s" %
+                              (pid, row.get("event", "?"), row.get("checkpoint", "?"),
+                               row.get("result", "untested"), row.get("evidence", "")))
+    if checks:
+        out += ["## Interruptions and recovery", ""] + checks + [""]
     out.append("## Issues, most serious first")
     out.append("")
     if main:

@@ -1,6 +1,6 @@
 ---
 name: persona-tester
-description: Test a mobile app on ONE iOS Simulator or Android emulator while playing ONE user persona (age, language, text size, patience, goal). Drives the phone like a real person, looks at a screenshot after every action, and writes a bug report with findings. Use for a single-persona run, or let persona-fleet dispatch it for many personas at once.
+description: Test a mobile app on ONE iOS Simulator or Android emulator while playing ONE user persona (age, language, text size, patience, goal). Drives the phone like a real person, looks at a screenshot after every action, tests interruption recovery including calls and airplane mode, and writes a bug report with findings. Use for a single-persona run, or let persona-fleet dispatch it for many personas at once.
 ---
 
 # Persona tester
@@ -37,6 +37,15 @@ The persona file's `kind` says how to play it:
 | `icp`, `stress` | Be the person: their patience, language and habits. Budget about 30 actions. |
 | `device` | There is no character. Do exactly the task in `goal`, with the same steps you would on any phone, and watch what the **phone settings** change: cut-off text, hidden buttons, contrast, mirrored layout, tablet layout. `goal_reached` is the headline result. Budget about 20 actions. |
 | `feature` | Follow the brief in `goal` exactly first (the happy path), then try a few variations: wrong input, going back, leaving and returning, rotating. Budget about 25 actions. If `mode` is `bug`, follow the steps exactly, do not work around the bug, and set `verdict` in `findings.json` to `reproduced`, `not_reproduced` or `unclear` (see "Replaying a bug report" below and `references/report-format.md`). |
+
+For `mode: launch` read `references/launch.md` and follow only the assigned suite, including its evidence format.
+
+## Interruptions and deep testing
+
+Read `references/interruptions.md` for feature checks, deep runs and any requested interruption.
+For ordinary non-launch feature checks include one background and return during unfinished work.
+For `deep: true`, use 100 actions total instead of the table budget. Keep the crash and blocked-step limits.
+In bug mode only inject events specified by the steps. Always restore pending events, even over budget.
 
 ## Setup (once)
 
@@ -100,7 +109,7 @@ When `mode` is `bug` and the persona has `steps`, replay them like a careful tes
 - **Stop at the point of no return.** At a real payment, subscription, delete-account,
   or anything that would send a real message, email or post: take a screenshot, report
   it, and stop that path. Never complete it.
-- Do not touch the phone's own settings or other apps. `setup` and `reset` handle that.
+- Do not touch the phone's own settings or other apps. Use only the documented setup, interrupt and reset commands for system changes.
 - Screenshots may show the device owner's private information. Keep everything inside
   your output folder and never upload or paste it anywhere.
 - Never clear data or reinstall unless the fleet said the device is yours.

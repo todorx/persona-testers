@@ -12,8 +12,8 @@ Everything lives in `persona-results/<run>/<persona-id>/`:
 | File | Gives you |
 |---|---|
 | `persona.json` | Who they are: profile, `behaviors`, `traits`, `assumptions`, goal |
-| `findings.json` | Score, issues (with `cause` and screenshot numbers), the end-of-run `debrief` |
-| `report.md` | Their own story, and the "Not covered" list |
+| `findings.json` | Score, issues (with `cause` and screenshot numbers), the end-of-run `debrief`, and `not_covered` |
+| `report.md` | Their own story, or a report made from `findings.json` (its first line says which) |
 | `coverage.json` | Which screens they saw and how often |
 | `trace.jsonl` | Every action in order: what they tapped, typed, scrolled |
 | `NN.png` | The screenshots. Open the ones the question is about |

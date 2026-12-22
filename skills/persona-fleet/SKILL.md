@@ -1,6 +1,6 @@
 ---
 name: persona-fleet
-description: Test mobile apps on local iOS simulators and Android emulators. Run pre-launch QA including payments and subscriptions (/test-launch), realistic customer personas (/test), compare device settings (/test-devices), or check features and reproduce bugs (/test-feature), including deep interruption testing with incoming calls, airplane mode and recovery. Schedule workers within machine capacity, merge reports and answer follow-up questions from saved runs.
+description: Test a mobile app (iOS and/or Android) on local simulators and emulators with a team of AI testers. Five modes. init (/test-init): one-time project setup, run automatically before any other mode. personas (default, /test-personas): realistic users built from the ideal customer. devices (/test-devices): one task across phone settings (largest text, right-to-left, small screen, tablet, dark mode, offline) and criteria bundles (airplane mode, purchases, interruptions, permissions). feature (/test-feature): one feature end to end, deep interruption testing (incoming calls, recovery), or reproduce a bug report. launch (/test-launch): pre-launch QA of the whole app, including payments and subscriptions. Checks the computer has capacity first, runs persona-tester workers in safe batches and merges the findings into one summary. Also answers follow-up questions to a persona ("why did Marija stop?") from saved results, with no phone needed.
 ---
 
 # Persona fleet
@@ -14,13 +14,14 @@ clear summary. `<skill dir>` below means the folder that contains this SKILL.md 
 
 | Mode | Triggered by | Question it answers | Plan step |
 |---|---|---|---|
-| **launch** | `/test-launch`, "ready to ship?", "test everything before launch" | What failed and what remains unverified? | `references/mode-launch.md` |
-| **personas** (default) | `/test`, "test my app with personas" | Do my target customers get what they came for? | `references/mode-personas.md` |
-| **devices** | `/test-devices`, "check text sizes / languages / small screens" | Does the same task work on every phone setting? | `references/mode-devices.md` |
+| **init** | `/test-init`, or automatically (step 0) | Does the tool know this app and this machine well enough to start? | `references/mode-init.md` |
+| **personas** (default) | `/test-personas`, "test my app with personas" | Do my target customers get what they came for? | `references/mode-personas.md` |
+| **devices** | `/test-devices`, "check text sizes / languages / small screens", "airplane mode", "test the purchase flow", "hard testing" | Does the same task work on every phone setting, and does the app hold up when things go wrong (criteria)? | `references/mode-devices.md` |
 | **feature** | `/test-feature`, "deep test", "check this feature", "reproduce this bug" | Does this one feature work, or does this bug reproduce? | `references/mode-feature.md` |
+| **launch** | `/test-launch`, "ready to ship?", "test everything before launch" | What failed and what remains unverified? | `references/mode-launch.md` |
 
 A finished run can also be questioned: "why did Marija stop?", "ask everyone what confused them".
-That is not a mode and needs no phone: follow `references/follow-up.md` and skip steps 1 to 5.
+That is not a mode and needs no phone: follow `references/follow-up.md` and skip steps 0 to 5.
 
 Take the mode from the command that started you, or from the user's words. If it is genuinely
 unclear, ask one short question. The user's text after the command (for example `quick`, `ios`,
@@ -34,6 +35,19 @@ Keep it short. The user wants results, not plumbing.
 - Ask only what the mode file says (at most a couple of short questions), one "go" on the plan except launch mode,
   and a yes/no before any install, build or download.
 - Say what you are doing in one line at a time. No tool output dumps.
+
+## 0. Is this project set up?
+
+```bash
+python3 "<skill dir>/scripts/init_project.py" status
+```
+
+If `initialized` is false and the mode is not **init** (and the user is not just asking a follow-up question
+about a finished run), **run init first**: tell the user in one line ("This project isn't set up yet, so I'll
+do the one-time setup first."), follow `references/mode-init.md`, then carry on with the mode and the
+arguments they originally gave. Do not make them type the command again. If they stop during setup, stop.
+
+A project is set up when `.persona-testers/app.md` exists. Setup is once per project, not per run.
 
 ## 1. Check the machine first (silent)
 
@@ -54,19 +68,13 @@ Read the JSON. `slots` is how many phones can run at once right now, per platfor
 
 ## 2. Find the app
 
-If `.persona-testers/app.md` exists in the project, read it and trust it: it holds the app ids,
-build commands and main screens, so you do not need to rediscover them.
+Read `.persona-testers/app.md` and trust it: it holds the app ids, the languages, the main screens and the
+build commands (init wrote it). The user may have edited it; their version wins.
 
-Otherwise look at the current project: Flutter (`pubspec.yaml`), React Native or Expo
-(`package.json`), native (`*.xcodeproj`, `build.gradle`), and so on. Work out:
+Which platforms to run: the ones the user named, else both if the machine allows.
 
-- which platforms it targets (default: both if the machine allows, or the ones the user named),
-- the app id: Android `applicationId` in `android/app/build.gradle(.kts)`, iOS
-  `PRODUCT_BUNDLE_IDENTIFIER` in `ios/**/project.pbxproj`,
-- how to build it for a simulator or emulator: use the project's own documented command
-  (README, CLAUDE.md). Flutter: `flutter build apk --debug` and `flutter build ios --simulator --debug`.
-
-If a recent build exists, offer to use it. If a build is needed, ask once, then build.
+If a recent build exists (init lists them, with dates; compare with the last commit), offer to use it. If a
+build is needed, ask once, then build with the command in `app.md`.
 
 ## 3. Plan the run (mode-specific)
 
@@ -74,7 +82,7 @@ Follow the mode's file from the table above. It ends with a run folder
 `persona-results/<YYYYMMDD-HHMM>/` that contains `personas.json` (every tester) and, per tester, a
 folder with `persona.json`, plus a plan the user has approved with "go" or requested via launch mode. Add `persona-results/` to
 `.gitignore` if the project uses git. Always show the time estimate:
-`ceil(testers / slots) x ~8 minutes` (about 6 for devices mode, allow 32 for launch).
+`ceil(testers / slots) x ~8 minutes` (about 6 for devices mode; a criteria bundle is about 8 per phone; allow 32 for launch).
 
 ## 4. Pick devices
 
@@ -113,7 +121,10 @@ Tell the user progress in one line per wave ("Wave 2 of 3 done, 4 of 6 testers")
 
 1. Shut down every device you booted: `device.py shutdown <platform> <id>`. Leave the user's own alone.
 2. `python3 "<skill dir>/scripts/merge_reports.py" persona-results/<run>` writes `SUMMARY.md`. It
-   adapts to the mode: a device matrix for devices, verdicts for bug reproduction.
+   adapts to the mode: a device matrix for devices, verdicts for bug reproduction. It also merges issues that
+   several testers worded differently (a merged row says "also reported as ..."; split it by hand if it is
+   wrong) and makes a `report.md` from `findings.json` for any tester that has none. If a worker could not
+   save `findings.json`, write it from the reply the worker gave you before merging.
 3. Tell the user, in about eight lines, what the mode file says to report. Never paste whole reports.
    Keep bugs, friction (a persona struggled but the app works) and test-setup problems apart, and say
    when a "would they keep it or pay" answer is a simulated opinion.
@@ -128,7 +139,9 @@ Tell the user progress in one line per wave ("Wave 2 of 3 done, 4 of 6 testers")
 ## Guardrails
 
 - The preflight verdict is binding: never run more phones than `slots` allows.
-- Workers only use test data and stop before real or uncertain payments or anything irreversible (the worker skill
-  enforces this; repeat it in each worker prompt).
+- Workers only use test data and stop before real or uncertain payments or anything irreversible (the worker
+  skill enforces this; repeat it in each worker prompt). The one exception is a test purchase: with
+  `--sandbox-payments`, which you pass only after the user said the build uses test payments, or in the launch
+  billing suite with the verified fixtures or authorized sandbox that `references/mode-launch.md` asks for.
 - Results stay local. Screenshots can contain private data from the device.
 - Windows is not supported (iOS needs macOS; the scripts target macOS and Linux).

@@ -43,6 +43,9 @@ One JSON file per persona. `persona-fleet` writes these; you can also write one 
 | `brief` | `feature` kind only: the feature description or bug report as the user wrote it. |
 | `steps` | `feature` kind only: the steps to reproduce, `[{"n": 1, "do": "Open the Prayers tab"}]`, pulled out of the brief. In `bug` mode the tester replays them one at a time. |
 | `expected`, `actual` | `feature` kind only: what should happen, and what the report says happens instead. |
+| `criteria` | `device` kind only: the checklist this tester works through, `[{"id", "bundle", "label", "how", "pass"}]`, copied from `criteria.json` by the fleet. Presence makes the tester a criteria checker. |
+| `criteria_skipped` | The criteria left out for this phone, each with a `reason` ("not possible on iOS", "needs a build with test payments"). The summary shows them as n/a. |
+| `sandbox_payments` | `true` only when the user confirmed the build uses test payments. Lets the tester complete a purchase with the test card in `test_data`, and nothing else. |
 | `profile` | Who they are, in one or two sentences. Age, job, place, skills, patience. |
 | `goal` | What they are trying to do in the app. |
 | `traits` | How they test, in three short phrases (optional, `icp` and `stress` kinds). `mindset`: why they poke at things (cautious, curious, impatient, skeptical, goal-driven). `exploration`: how they move through the app (sticks to the main path, wanders into menus, reads everything first, tries to break it). `habit`: how their hands behave (one-handed, taps fast, rotates, leaves and returns, skips text). Give a group of personas **different** traits, or they will all find the same things. |

@@ -148,6 +148,9 @@ A simulated person being annoyed is not the same as a bug, so every issue says w
 | **friction** | It works, but this persona struggled | Listed apart, as questions for real users |
 | **test setup** | The tooling got in the way (keyboard, emulator) | Left out of the counts |
 
+When several testers report the same problem it becomes one issue, but the summary keeps what each of them said
+and marks it **mixed reasons** when they disagree on the cause.
+
 Customer personas also answer three questions in character at the end: would you keep this app, would you pay,
 what confused you. Answers must come from what happened on screen; the summary labels them as simulated
 opinions to check with real people. Each tester also logs the screens it saw, flags when it is going in

@@ -61,6 +61,8 @@ set because customer-shaped personas miss text-size, right-to-left and small-scr
   On 50 real titles from an 8-tester run, hand-labelled, this cut 47 rows to 33 with no wrong merge; the
   threshold sits in the band where precision stayed at 100%. Merging two different problems hides one, which
   is worse than leaving a duplicate, so a merged row lists how the others worded it.
+  Similar wording can still hide different reasons, so the summary also lists each tester's own cause and detail
+  for every merged issue, and marks it **mixed reasons** when the causes disagree.
 - **`--fresh` really means fresh.** On iOS the simulator's preferences daemon keeps old values in memory
   after the app's files are deleted, so it is restarted too; on Android clearing the app also drops the
   per-app language `setup` gave it, so the language is applied again.

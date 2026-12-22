@@ -51,7 +51,8 @@ Machine-readable. The fleet merges these into one summary, so keep titles specif
 - `screen`: the screen's name in the app. `screens`: your screenshot numbers. **Every `blocker` and
   `major` must cite at least one screenshot**: the summary shows "none cited" next to the ones that don't.
 - `repro` and `detail` (optional, one sentence each): how to get there, and what happened against what you
-  expected. They go into the generated report.
+  expected. They go into the generated report. Always fill `detail` with **why** it was a problem for you:
+  when several testers report the same thing, the summary shows each one's `detail` side by side.
 - `not_covered`: a list of screens, tabs or features you did not get to. Always fill it: an empty list says
   "I covered everything I was asked to".
 - `cause`: **who is at fault**, one of:

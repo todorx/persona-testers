@@ -224,7 +224,7 @@ The skill adds the folder to `.gitignore`: screenshots can contain private data 
 
 ## Limits
 
-This is an early version (0.2).
+This is an early version (0.3).
 
 - The iOS Simulator cannot throttle the network; Android typing is ASCII only; per-app language needs Android 13 or newer.
 - Some Flutter and game screens expose few controls, so the tester falls back to reading screenshots.

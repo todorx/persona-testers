@@ -206,6 +206,38 @@ class MergeTest(unittest.TestCase):
             self.assertIn("## Probably the test setup, not the app", md)
             self.assertNotIn("[major] Free option", out)  # friction is not in the digest
 
+    def merged_pair(self, first, second):
+        with tempfile.TemporaryDirectory() as run:
+            for pid, extra in (("ana", first), ("big", second)):
+                issue = dict({"title": "Sign up button hidden behind keyboard", "severity": "major", "screen": "Sign-up"}, **extra)
+                write(run + "/" + pid + "/findings.json", {"score": 5, "issues": [issue]})
+            return self.run_merge(run)
+
+    def test_a_merged_issue_keeps_each_testers_reason_and_flags_disagreement(self):
+        out, md = self.merged_pair({"cause": "defect", "detail": "The button | stays under the keyboard"},
+                                   {"cause": "friction", "detail": "Did not think of closing the keyboard"})
+        self.assertIn("1 distinct issue(s)", out)
+        self.assertIn("mixed reasons", out)
+        self.assertIn("| bug (**mixed reasons**) |", md)
+        self.assertIn("- ana (bug): The button / stays under the keyboard", md)
+        self.assertIn("- big (friction): Did not think of closing the keyboard", md)
+
+    def test_same_cause_keeps_reasons_without_a_flag(self):
+        out, md = self.merged_pair({"cause": "defect", "detail": "Under the keyboard"}, {"cause": "defect"})
+        self.assertNotIn("mixed reasons", out)
+        self.assertIn("| bug |", md)
+        self.assertIn("- ana (bug): Under the keyboard", md)
+        self.assertIn("- big (bug): Sign up button hidden behind keyboard", md)     # no detail: its own title
+
+    def test_an_unclear_cause_is_not_a_disagreement(self):
+        out, _ = self.merged_pair({"cause": "defect"}, {})
+        self.assertNotIn("mixed reasons", out)
+
+    def test_an_issue_only_one_tester_reported_has_no_merged_section(self):
+        with tempfile.TemporaryDirectory() as run:
+            write(run + "/ana/findings.json", {"issues": [{"title": "Typo on welcome", "cause": "defect"}]})
+            self.assertNotIn("Merged issues", self.run_merge(run)[1])
+
     def test_missing_cause_is_unclear_and_missing_screens_are_flagged(self):
         with tempfile.TemporaryDirectory() as run:
             write(run + "/a/findings.json", {"issues": [{"title": "Strange spacing", "severity": "minor"}]})

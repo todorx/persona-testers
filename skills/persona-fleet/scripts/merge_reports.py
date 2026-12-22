@@ -164,7 +164,7 @@ def group_issues(results, meta):
         if home is None:
             home = {"title": it["title"].strip(), "severity": sev(it.get("severity")), "member_tokens": [], "titles": [],
                     "screen": it.get("screen") or "", "screens": set(), "personas": [], "causes": set(),
-                    "evidence": {}}
+                    "evidence": {}, "notes": []}
             groups.append(home)
         home["member_tokens"].append(toks)
         if it["title"].strip() not in home["titles"]:
@@ -173,6 +173,8 @@ def group_issues(results, meta):
         if pid not in home["personas"]:
             home["personas"].append(pid)
         home["causes"].add(cause_of(it.get("cause")))
+        home["notes"].append({"pid": pid, "cause": cause_of(it.get("cause")), "title": it["title"].strip(),
+                              "detail": str(it.get("detail") or "").strip()})
         shots = [str(x) for x in (it.get("screens") or [])]
         home["evidence"].setdefault(pid, [])
         home["evidence"][pid] += [x for x in shots if x not in home["evidence"][pid]]
@@ -181,6 +183,7 @@ def group_issues(results, meta):
         kinds = {(meta.get(p) or {}).get("kind", "icp") for p in g["personas"]}
         g["segment"] = "both" if len(kinds) > 1 else next(iter(kinds))
         g["cause"] = next(c for c in CAUSES if c in g["causes"])
+        g["mixed"] = len(g["causes"] - {"unclear"}) > 1     # "unclear" is a missing answer, not a disagreement
     groups.sort(key=lambda g: (-RANK[g["severity"]], -len(g["personas"]), g["title"].lower()))
     return groups
 
@@ -201,6 +204,25 @@ def title_cell(g):
         text += " (also reported as: %s%s)" % ("; ".join(clip(t, 90) for t in others[:2]),
                                                " ..." if len(others) > 2 else "")
     return text
+
+
+def type_cell(g):
+    return TYPE_LABEL[g["cause"]] + (" (**mixed reasons**)" if g["mixed"] else "")
+
+
+def reasons_section(groups):
+    """For every issue merged from several reports: who said what, so the merge cannot hide a second cause."""
+    merged = [g for g in groups if len(g["notes"]) > 1]
+    if not merged:
+        return []
+    out = ["## Merged issues: what each tester said", "",
+           "Issues are merged by wording. **Mixed reasons** means the testers disagree on the cause: check whether "
+           "it is really one problem.", ""]
+    for g in sorted(merged, key=lambda g: not g["mixed"]):      # disagreements first, otherwise the same order
+        out.append("- **%s**%s" % (clip(g["title"]), " (**mixed reasons**)" if g["mixed"] else ""))
+        for n in sorted(g["notes"], key=lambda n: n["pid"]):
+            out.append("  - %s (%s): %s" % (n["pid"], TYPE_LABEL[n["cause"]], clip(n["detail"] or n["title"], 240)))
+    return out + [""]
 
 
 def who(g, total):
@@ -368,7 +390,7 @@ def debrief_section(meta, results):
     return out
 
 
-TYPE_LABEL = {"defect": "bug", "unclear": "unclear"}
+TYPE_LABEL = {"defect": "bug", "unclear": "unclear", "friction": "friction", "environment": "test setup"}
 
 
 def split_groups(groups):
@@ -551,7 +573,7 @@ def render(run_dir, meta, results, incomplete, groups):
     if main:
         out += ["| Severity | Issue | Type | Hit by | Evidence (screenshots) | Segment |", "|---|---|---|---|---|---|"]
         for g in main:
-            out.append("| %s | %s | %s | %s | %s | %s |" % (g["severity"], title_cell(g), TYPE_LABEL[g["cause"]],
+            out.append("| %s | %s | %s | %s | %s | %s |" % (g["severity"], title_cell(g), type_cell(g),
                                                            who(g, total), evidence(g), SEGMENT_LABEL.get(g["segment"], g["segment"])))
     else:
         out.append("No issues reported.")
@@ -568,6 +590,7 @@ def render(run_dir, meta, results, incomplete, groups):
         for g in environment:
             out.append("- %s (%s)" % (g["title"], who(g, total)))
         out.append("")
+    out += reasons_section(main + friction)
     out += debrief_section(meta, results)
     out.append("## Personas")
     out.append("")
@@ -593,7 +616,8 @@ def render(run_dir, meta, results, incomplete, groups):
 def digest(groups, results, top):
     lines = []
     for g in split_groups(groups)[0][:top]:
-        lines.append("[%s] %s (%s)" % (g["severity"], g["title"], who(g, len(results))))
+        lines.append("[%s] %s (%s)%s" % (g["severity"], g["title"], who(g, len(results)),
+                                         " - mixed reasons, check the summary" if g["mixed"] else ""))
     return lines
 
 

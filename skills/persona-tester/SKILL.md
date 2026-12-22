@@ -1,6 +1,6 @@
 ---
 name: persona-tester
-description: Test a mobile app on ONE iOS Simulator or Android emulator while playing ONE user persona (age, language, text size, patience, goal). Drives the phone like a real person, looks at a screenshot after every action, and writes a bug report with findings. Use for a single-persona run, or let persona-fleet dispatch it for many personas at once.
+description: Test a mobile app on ONE iOS Simulator or Android emulator while playing ONE user persona (age, language, text size, patience, goal). Drives the phone like a real person, looks at a screenshot after every action, tests interruption recovery including calls and airplane mode, and writes a bug report with findings. Use for a single-persona run, or let persona-fleet dispatch it for many personas at once.
 ---
 
 # Persona tester
@@ -37,6 +37,15 @@ The persona file's `kind` says how to play it:
 | `icp`, `stress` | Be the person: their patience, language and habits. Budget about 30 actions. |
 | `device` | There is no character. Do exactly the task in `goal`, with the same steps you would on any phone, and watch what the **phone settings** change: cut-off text, hidden buttons, contrast, mirrored layout, tablet layout. `goal_reached` is the headline result. Budget about 20 actions. If the persona file has `criteria`, you are a **criteria checker**: see "Checking criteria", and your budget is 6 plus 8 for each criterion. |
 | `feature` | Follow the brief in `goal` exactly first (the happy path), then try a few variations: wrong input, going back, leaving and returning, rotating. Budget about 25 actions. If `mode` is `bug`, follow the steps exactly, do not work around the bug, and set `verdict` in `findings.json` to `reproduced`, `not_reproduced` or `unclear` (see "Replaying a bug report" below and `references/report-format.md`). |
+
+For `mode: launch` read `references/launch.md` and follow only the assigned suite, including its evidence format.
+
+## Interruptions and deep testing
+
+Read `references/interruptions.md` for feature checks, deep runs and any requested interruption.
+For ordinary non-launch feature checks include one background and return during unfinished work.
+For `deep: true`, use 100 actions total instead of the table budget. Keep the crash and blocked-step limits.
+In bug mode only inject events specified by the steps. Always restore pending events, even over budget.
 
 ## Setup (once)
 
@@ -124,8 +133,8 @@ a limit of the Simulator, not of the app. If a criterion needs something you can
 handles, a screen that does not exist in this app), record `not_tested` and say why in `note`. Never mark a
 criterion `pass` that you did not see.
 
-Purchases are the one place where the safety rules below are read closely: you only ever **complete** a
-payment when the persona file says `"sandbox_payments": true`, and then only in the criteria that need it
+Purchases are the one place where the safety rules below are read closely: outside the launch billing suite (which follows
+`references/launch.md`) you only ever **complete** a payment when the persona file says `"sandbox_payments": true`, and then only in the criteria that need it
 (`purchase-declined`, `purchase-completes`), only with the test card or test account in `test_data`, and only
 when the sheet itself shows a test or sandbox marker. Anything else, and everything else in the criteria,
 stops at the payment sheet.
@@ -138,11 +147,12 @@ stops at the payment sheet.
   `test_data` of a `sandbox_payments` persona.
 - **Stop at the point of no return.** At a real payment, subscription, delete-account,
   or anything that would send a real message, email or post: take a screenshot, report
-  it, and stop that path. Never complete it. The only exception is a test purchase in a persona file
-  with `"sandbox_payments": true` (see "Checking criteria"): if there is any doubt that the sheet is a
-  test (no sandbox marker, a real card prefilled, a real price in a real currency you did not expect),
-  stop and report it instead.
-- Do not touch the phone's own settings or other apps. `setup` and `reset` handle that.
+  it, and stop that path. Never complete it. The only exceptions are a test purchase in a persona file
+  with `"sandbox_payments": true` (see "Checking criteria") and the launch billing suite, within the limits
+  in `references/launch.md`. If there is any doubt that the sheet is a test (no sandbox marker, a real card
+  prefilled, a real price in a real currency you did not expect), stop and report it instead.
+- Do not touch the phone's own settings or other apps. Use only the documented setup, condition, interrupt
+  and reset commands for system changes.
 - Screenshots may show the device owner's private information. Keep everything inside
   your output folder and never upload or paste it anywhere.
 - Never clear data or reinstall unless the fleet said the device is yours.

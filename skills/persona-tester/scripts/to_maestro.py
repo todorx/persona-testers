@@ -73,6 +73,8 @@ def convert(step):
     a = step.get("action")
     if a == "launch":
         return ["- launchApp:", "    clearState: true"] if step.get("fresh") else ["- launchApp"]
+    if a == "interrupt":
+        return ["# MANUAL: device.py interrupt <platform> <id> %s" % q(step["event"])]
     if a == "tap":
         label = step.get("label") or ""
         long = bool(step.get("long"))

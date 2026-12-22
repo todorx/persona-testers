@@ -18,8 +18,9 @@ Your job: test the app as ONE persona on ONE phone.
 - The device is yours alone: you may use --fresh and wipe the app's data.
 - Other workers are using other devices at the same time. Never touch a device that is not yours.
 
-Hard rules: test data only, never complete a payment or anything irreversible (unless your persona file
-says `"sandbox_payments": true`, and then only as the skill describes), keep screenshots
+Hard rules: test data only, never complete a real or uncertain payment or anything irreversible (a test purchase
+only if your persona file says `"sandbox_payments": true` or you run the launch billing suite, and then only as
+the skill describes), keep screenshots
 inside your output folder. Always run `device.py reset` at the end, even after a crash.
 
 If your persona file has `criteria`, you are a criteria checker: put the result of every criterion

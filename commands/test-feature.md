@@ -1,5 +1,5 @@
 ---
-description: Check one feature end to end, or reproduce a bug report, on iOS and Android
+description: Check a feature, deep-test interruptions and recovery, or reproduce a bug report, on iOS and Android
 argument-hint: "<the feature to check, or the bug report with its steps>"
 ---
 

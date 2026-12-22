@@ -59,6 +59,44 @@ class ScreenMatching(unittest.TestCase):
 
 
 class Tracing(unittest.TestCase):
+    def event(self, name, platform="android", dev="emulator-5554"):
+        args = device.build_parser().parse_args(["interrupt", platform, dev, name])
+        with mock.patch.object(device, "SETTLE", 0):
+            args.fn(args)
+
+    def test_call_and_restore(self):
+        device.save_state("android", "emulator-5554", {"trace_dir": self.out, "app": "demo"})
+        with mock.patch.object(device, "adb", side_effect=[
+                "OK", "OK", "OK", "inbound 5550100 active\nOK", "OK", "OK"]) as adb:
+            for name in ["ring", "answer", "restore"]:
+                self.event(name)
+        self.assertEqual([c.args[3] for c in adb.call_args_list],
+                         ["list", "call", "accept", "list", "cancel", "list"])
+        self.assertEqual([r["event"] for r in self.trace()], ["ring", "answer", "restore"])
+        self.assertNotIn("pending", device.load_state("android", "emulator-5554"))
+
+    def test_reset_after_airplane_timeout(self):
+        dev = "emulator-5554"
+        device.save_state("android", dev, {"trace_dir": self.out, "app": "demo"})
+        with mock.patch.object(device, "adb", side_effect=["disabled", SystemExit(1)]):
+            with self.assertRaises(SystemExit):
+                self.event("airplane")
+        self.assertEqual(device.load_state("android", dev)["pending"], "airplane")
+        with mock.patch.object(device, "adb", side_effect=["", "disabled", ""]) as adb:
+            device.a_reset(mock.Mock(id=dev))
+            adb.assert_any_call(dev, "shell", "cmd", "connectivity", "airplane-mode", "disable")
+        self.assertEqual(device.load_state("android", dev), {})
+
+    def test_unsupported_events_never_reach_device(self):
+        with mock.patch.object(device, "adb") as adb, mock.patch.object(device, "simctl") as sim:
+            for platform in ["ios", "android"]:
+                device.save_state(platform, "serial", {"trace_dir": self.out, "app": "demo"})
+                for event in ["ring", "airplane"]:
+                    with self.assertRaises(SystemExit), mock.patch.object(sys, "stderr"):
+                        self.event(event, platform, "serial")
+            adb.assert_not_called()
+            sim.assert_not_called()
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

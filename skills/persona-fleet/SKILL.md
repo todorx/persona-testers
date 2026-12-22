@@ -1,6 +1,6 @@
 ---
 name: persona-fleet
-description: Test a mobile app (iOS and/or Android) on local simulators and emulators with a team of AI testers. Four modes. init (/test-init): one-time setup of a project, run automatically before any other mode in a project that is not set up. personas (default, /test-personas): realistic users built from the ideal customer. devices (/test-devices): the same task across phone settings such as largest text, right-to-left, small screen, tablet, dark mode, offline, and across criteria bundles (airplane mode, buying and paywalls, interruptions, permissions, awkward conditions). feature (/test-feature): one feature end to end, or reproduce a bug report. Checks the computer has capacity first, never starts more phones than it can handle, runs persona-tester workers in safe batches and merges the findings into one summary. After a run it also answers follow-up questions to a persona ("why did Marija stop?") from the saved results, with no phone needed.
+description: Test a mobile app (iOS and/or Android) on local simulators and emulators with a team of AI testers. Five modes. init (/test-init): one-time project setup, run automatically before any other mode. personas (default, /test-personas): realistic users built from the ideal customer. devices (/test-devices): one task across phone settings (largest text, right-to-left, small screen, tablet, dark mode, offline) and criteria bundles (airplane mode, purchases, interruptions, permissions). feature (/test-feature): one feature end to end, deep interruption testing (incoming calls, recovery), or reproduce a bug report. launch (/test-launch): pre-launch QA of the whole app, including payments and subscriptions. Checks the computer has capacity first, runs persona-tester workers in safe batches and merges the findings into one summary. Also answers follow-up questions to a persona ("why did Marija stop?") from saved results, with no phone needed.
 ---
 
 # Persona fleet
@@ -17,7 +17,8 @@ clear summary. `<skill dir>` below means the folder that contains this SKILL.md 
 | **init** | `/test-init`, or automatically (step 0) | Does the tool know this app and this machine well enough to start? | `references/mode-init.md` |
 | **personas** (default) | `/test-personas`, "test my app with personas" | Do my target customers get what they came for? | `references/mode-personas.md` |
 | **devices** | `/test-devices`, "check text sizes / languages / small screens", "airplane mode", "test the purchase flow", "hard testing" | Does the same task work on every phone setting, and does the app hold up when things go wrong (criteria)? | `references/mode-devices.md` |
-| **feature** | `/test-feature`, "check this feature", "reproduce this bug" | Does this one feature work, or does this bug reproduce? | `references/mode-feature.md` |
+| **feature** | `/test-feature`, "deep test", "check this feature", "reproduce this bug" | Does this one feature work, or does this bug reproduce? | `references/mode-feature.md` |
+| **launch** | `/test-launch`, "ready to ship?", "test everything before launch" | What failed and what remains unverified? | `references/mode-launch.md` |
 
 A finished run can also be questioned: "why did Marija stop?", "ask everyone what confused them".
 That is not a mode and needs no phone: follow `references/follow-up.md` and skip steps 0 to 5.
@@ -31,7 +32,7 @@ or a feature description) goes to the mode's plan step.
 Keep it short. The user wants results, not plumbing.
 
 - Never explain RAM, adb, AXe or simulators unless something is blocking.
-- Ask only what the mode file says (at most a couple of short questions), one "go" on the plan,
+- Ask only what the mode file says (at most a couple of short questions), one "go" on the plan except launch mode,
   and a yes/no before any install, build or download.
 - Say what you are doing in one line at a time. No tool output dumps.
 
@@ -79,9 +80,9 @@ build is needed, ask once, then build with the command in `app.md`.
 
 Follow the mode's file from the table above. It ends with a run folder
 `persona-results/<YYYYMMDD-HHMM>/` that contains `personas.json` (every tester) and, per tester, a
-folder with `persona.json`, plus a plan the user has approved with "go". Add `persona-results/` to
+folder with `persona.json`, plus a plan the user has approved with "go" or requested via launch mode. Add `persona-results/` to
 `.gitignore` if the project uses git. Always show the time estimate:
-`ceil(testers / slots) x ~8 minutes` (about 6 for devices mode; a criteria bundle is about 8 per phone).
+`ceil(testers / slots) x ~8 minutes` (about 6 for devices mode; a criteria bundle is about 8 per phone; allow 32 for launch).
 
 ## 4. Pick devices
 
@@ -99,6 +100,8 @@ folder with `persona.json`, plus a plan the user has approved with "go". Add `pe
 Wave size = the slot count from step 1 (use `slots.mixed` when a wave mixes platforms). Testers
 queue behind devices: 6 testers on 2 devices is 3 waves. Reuse a device by resetting it, never by
 booting more.
+
+If a worker fails to reset or exits early, retry device.py reset on its assigned device before reuse. If cleanup fails, exclude that device and report the failure.
 
 For each wave:
 
@@ -136,8 +139,9 @@ Tell the user progress in one line per wave ("Wave 2 of 3 done, 4 of 6 testers")
 ## Guardrails
 
 - The preflight verdict is binding: never run more phones than `slots` allows.
-- Workers only use test data and stop before payments or anything irreversible (the worker skill
-  enforces this; repeat it in each worker prompt). The one exception is `--sandbox-payments`, which you
-  pass only after the user said the build uses test payments.
+- Workers only use test data and stop before real or uncertain payments or anything irreversible (the worker
+  skill enforces this; repeat it in each worker prompt). The one exception is a test purchase: with
+  `--sandbox-payments`, which you pass only after the user said the build uses test payments, or in the launch
+  billing suite with the verified fixtures or authorized sandbox that `references/mode-launch.md` asks for.
 - Results stay local. Screenshots can contain private data from the device.
 - Windows is not supported (iOS needs macOS; the scripts target macOS and Linux).

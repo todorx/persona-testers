@@ -145,6 +145,13 @@ class Criteria(unittest.TestCase):
 
 
 class Feature(unittest.TestCase):
+    def test_deep_feature(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = run("feature", tmp + "/run", "--brief", "edit draft", "--deep")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            for platform in ("ios", "android"):
+                self.assertTrue(load(tmp + "/run/check-" + platform + "/persona.json")["deep"])
+
     def test_feature_check_one_tester_per_platform(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = run("feature", tmp + "/run", "--brief", "Add a bookmark in the Bible tab")

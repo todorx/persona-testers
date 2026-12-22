@@ -11,7 +11,7 @@
 ![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-orange)
 ![Python standard library only](https://img.shields.io/badge/python-standard%20library%20only-lightgrey)
 
-**[Quick start](#quick-start)** · **[Commands](#three-commands-three-questions)** · **[Safe on your machine](#safe-on-your-machine)** · **[Design](docs/design.md)** · **[Contributing](#contributing)**
+**[Quick start](#quick-start)** · **[Commands](#commands)** · **[Safe on your machine](#safe-on-your-machine)** · **[Design](docs/design.md)** · **[Contributing](#contributing)**
 
 </div>
 
@@ -69,20 +69,29 @@ Lead:   6 of 6 finished. Top issues: ...  Full summary: persona-results/20261208
 
 </details>
 
-## Four commands
+## Before launch
+
+Run `/persona-testers:test-launch` or ask “Test everything before launch, including subscriptions.”
+Five suites per platform cover accounts, core journeys, billing, interruption recovery and device
+accessibility. The agent discovers app-specific journeys and reports failures and missing evidence
+in SUMMARY.md. Transaction outcomes require isolated fixtures or an authorized verified sandbox.
+Without one, the agent checks safe controls and marks unverified purchases as blocked.
+
+## Commands
 
 | Command | Question it answers | It asks you |
 |---|---|---|
 | `/persona-testers:test-init` | Does the tool know this app and this machine well enough to start? (once per project) | To confirm the app's facts, and optionally your ideal customer in one line |
 | `/persona-testers:test-personas` | Do my target customers get what they came for? | Your ideal customer and market (one line, plus an optional document) |
 | `/persona-testers:test-devices` | Does one task work on every phone setting (largest text, right-to-left, small screen, tablet, dark mode), and does the app hold up under hard criteria (airplane mode, purchases, interruptions, permissions)? | The task, in one line |
+| `/persona-testers:test-launch` | What could block release? | Optional critical journeys and sandbox details |
 | `/persona-testers:test-feature "<what>"` | Does this feature work end to end? Does this bug report reproduce? | Nothing beyond the brief |
 
 Examples: `/persona-testers:test-personas ios`, `/persona-testers:test-devices quick open the calendar`,
 `/persona-testers:test-devices hard buy the premium plan`,
 `/persona-testers:test-feature bug: tapping Evening prayer crashes the app`.
-To use the short forms `/test-init`, `/test-personas`, `/test-devices` and `/test-feature` without installing
-the plugin, copy the skills and commands into a project with the sync script, and run it again after every update:
+To use the short forms `/test-init`, `/test-personas`, `/test-devices`, `/test-feature` and `/test-launch`
+without installing the plugin, copy the skills and commands into a project with the sync script, and run it again after every update:
 
 ```bash
 python3 scripts/sync.py --new ~/path/to/app     # first time
@@ -95,7 +104,7 @@ the project's `.persona-testers/`), and it never commits. `.sync-projects` is on
 ignored by git.
 
 <details>
-<summary>The three modes, one by one</summary>
+<summary>Persona, device and feature modes</summary>
 
 | Mode | What you get |
 |---|---|
@@ -166,8 +175,8 @@ Simulators and emulators are heavy. Before booting anything the lead runs a capa
   phone's settings reset in between.
 - It never installs, builds or downloads without asking, and tells you the size first.
 - It only shuts down devices it started itself, and asks before touching one you already have open.
-- Testers use fake data only and stop before payments or anything irreversible. The one exception is a test
-  purchase, and only after you confirm the build uses test payments.
+- Testers use fake data only and stop before real or uncertain payments or anything irreversible. The one
+  exception is a test purchase, and only after you confirm the build uses test payments.
 
 ## How the personas are built
 
@@ -250,3 +259,11 @@ and separating bugs from a simulated person's frustration answers a warning in a
 ---
 
 Made by [todorx](https://github.com/todorx) · MIT license
+
+## Deep interruption testing
+
+Try `/persona-testers:test-feature deep test draft editing and sync during incoming calls and airplane mode`.
+For a broader sweep, ask to deep test the whole app. The fleet plans up to 100 actions per platform,
+checks recovery and lists skipped cases in the summary. Android emulators support simulated calls
+and airplane mode where available. Both platforms can background, resume and restart the app.
+Maestro replay requires manual interruption steps. See the [test matrix](skills/persona-tester/references/interruptions.md).

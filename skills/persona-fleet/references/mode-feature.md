@@ -37,6 +37,8 @@ Expected: the prayer text opens. Reported: the app closes.
 
 ## Build the run
 
+For "deep", "every nook and cranny", or interruption sweeps, add `--deep` to feature checks. For an app-wide sweep use the main journeys and all reachable tabs as the brief. Allow 100 actions per platform, flag unsupported events and report coverage gaps. Keep bug reproductions exact.
+
 ```bash
 python3 "<skill dir>/scripts/make_run.py" feature persona-results/<YYYYMMDD-HHMM> \
   --brief "<the brief>" [--bug] [--step "<step 1>" --step "<step 2>" ...] \
@@ -47,7 +49,7 @@ One tester per available platform (a bug that reproduces on one platform only is
 Each has `kind: "feature"` and the brief as its goal. With steps, the tester replays them one at a time,
 records each step's result, and searches briefly when a step cannot be done as written.
 
-Show three lines: what will be checked, on which platforms, the time estimate (these runs are short).
+Show three lines: what will be checked, on which platforms, the time estimate (deep runs can take four times the usual actions).
 Then: **"Say go."**
 
 ## Report to the user

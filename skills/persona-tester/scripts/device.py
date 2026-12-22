@@ -8,6 +8,7 @@ iOS Simulator (needs Xcode + AXe) and on an Android emulator (needs adb).
     device.py setup    <platform> <id> --persona persona.json [--app-id APP]
     device.py reset    <platform> <id>
     device.py launch   <platform> <id> <app-id> [--fresh]
+    device.py interrupt <platform> <id> resume|ring|answer|airplane|restore
     device.py status   <platform> <id> <app-id>
     device.py shot     <platform> <id> <outdir> <NN> [--all]
     device.py tap      <platform> <id> X Y [--long]
@@ -109,6 +110,8 @@ PER_CRITERION = 8     # actions for each criterion of a checklist, on top of 6 t
 
 
 def budget_for(persona):
+    if persona.get("deep"):
+        return 100
     if persona.get("criteria"):
         return 6 + PER_CRITERION * len(persona["criteria"])
     return BUDGETS.get(persona.get("kind"), BUDGETS["icp"])
@@ -589,8 +592,89 @@ def a_setup(a, persona):
     print("android device configured for persona: %s" % json.dumps({k: d.get(k) for k in d}, ensure_ascii=False))
 
 
+CALLER = "5550100"
+
+
+def gsm(dev, command):
+    reply = adb(dev, "emu", "gsm", command, *([] if command == "list" else [CALLER]))
+    if "KO" in reply or "OK" not in reply:
+        die("emulator GSM command failed: " + reply)
+    return reply
+
+
+def airplane(dev):
+    mode = adb(dev, "shell", "cmd", "connectivity", "airplane-mode")
+    if mode not in ("enabled", "disabled"):
+        die("cannot read airplane mode: " + mode)
+    return mode
+
+
+def set_airplane(dev, mode):
+    adb(dev, "shell", "cmd", "connectivity", "airplane-mode", mode[:-1])
+    for _ in range(10):
+        if airplane(dev) == mode:
+            return
+        time.sleep(.2)
+    die("airplane mode change unconfirmed, run reset")
+
+
+def restore_event(dev, st):
+    event = st.get("pending")
+    if event == "ring":
+        if CALLER in gsm(dev, "list"):
+            gsm(dev, "cancel")
+        if CALLER in gsm(dev, "list"):
+            die("simulated call still present, retry reset")
+    elif event == "airplane":
+        set_airplane(dev, "disabled")  # only started from disabled
+    if event:
+        del st["pending"]
+        save_state("android", dev, st)
+
+
+def interrupt(a):
+    st = load_state(a.platform, a.id)
+    event = a.event
+    if not st.get("app") or not st.get("trace_dir"):
+        die("run setup with --app-id first")
+    pending = st.get("pending")
+    if event == "resume":
+        if a.platform == "ios":
+            simctl("launch", a.id, st["app"])
+        else:
+            adb(a.id, "shell", "am", "start", "-a", "android.intent.action.MAIN",
+                "-c", "android.intent.category.LAUNCHER", "-p", st["app"])
+    elif a.platform != "android" or not re.fullmatch(r"emulator-\d+", a.id):
+        die("calls and airplane mode require an Android emulator")
+    elif event == "restore":
+        if not pending:
+            die("no active interruption")
+        restore_event(a.id, st)
+    elif event == "answer":
+        if pending != "ring":
+            die("simulate a ring first")
+        gsm(a.id, "accept")
+    else:
+        if pending:
+            die("restore the previous interruption first")
+        if event == "airplane" and airplane(a.id) != "disabled":
+            die("airplane mode already enabled")
+        if event == "ring" and gsm(a.id, "list").strip() != "OK":
+            die("expected an idle emulator modem")
+        # Save before injection so reset can recover even after a timeout.
+        st["pending"] = event
+        save_state(a.platform, a.id, st)
+        if event == "ring":
+            gsm(a.id, "call")
+        else:
+            set_airplane(a.id, "enabled")
+    trace_action(a.platform, a.id, "interrupt", event=event)
+    time.sleep(SETTLE)
+
+
 def a_reset(a):
     st = load_state("android", a.id)
+    restore_event(a.id, st)
     saved = st.get("saved", {})
     fs = saved.get("font_scale")
     adb(a.id, "shell", "settings", "put", "system", "font_scale", "1.0" if fs in (None, "", "null") else fs, check=False)
@@ -774,7 +858,7 @@ def text_size_for(scale):
 
 def i_setup(a, persona):
     d = persona.get("device", {})
-    st = {"saved": i_settings(a.id), "launch_args": []}
+    st = {"app": a.app_id, "saved": i_settings(a.id), "launch_args": []}
     args = []
     if d.get("theme") in ("dark", "light"):
         args += ["--appearance", d["theme"]]
@@ -1016,6 +1100,8 @@ def load_persona(path):
 
 
 def cmd_setup(a):
+    if load_state(a.platform, a.id).get("pending"):
+        die("reset the previous interruption before setup")
     p = load_persona(a.persona)
     (a_setup if a.platform == "android" else i_setup)(a, p)
     st = load_state(a.platform, a.id)  # remember where to log, and how many actions this tester gets
@@ -1071,6 +1157,7 @@ def build_parser():
     add("install", cmd_install, positional("path"))
     p = add("launch", with_settle(lambda a: (a_launch if a.platform == "android" else i_launch)(a), "launch"), positional("app"))
     p.add_argument("--fresh", action="store_true", help="wipe the app's data first (new-user state)")
+    add("interrupt", interrupt, positional("event", choices=["resume", "ring", "answer", "airplane", "restore"]))
     add("status", lambda a: (a_status if a.platform == "android" else i_status)(a), positional("app"))
     p = add("shot", lambda a: (os.makedirs(a.outdir, exist_ok=True), (a_shot if a.platform == "android" else i_shot)(a)),
             positional("outdir", "nn"))

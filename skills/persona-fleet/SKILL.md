@@ -97,6 +97,8 @@ folder with `persona.json`, plus a plan the user has approved with "go" or reque
 
 ## 5. Run in waves
 
+If the run has the `kit` persona or the `leave-mid-save` check, read `references/slow-saves.md` first.
+
 Wave size = the slot count from step 1 (use `slots.mixed` when a wave mixes platforms). Testers
 queue behind devices: 6 testers on 2 devices is 3 waves. Reuse a device by resetting it, never by
 booting more.

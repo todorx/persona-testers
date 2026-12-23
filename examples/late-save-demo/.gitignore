@@ -1,0 +1,7 @@
+# everything but the source is made by `flutter create`
+/*
+!/.gitignore
+!/README.md
+!/lib/
+!/pubspec.yaml
+!/server.py

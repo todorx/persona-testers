@@ -1109,13 +1109,14 @@ def cmd_leave(a):
             back = "swipe --start-x 2 --start-y %g --end-x %g --end-y %g --duration 0.3" % (h / 2, w * .7, h / 2)
         steps = ["tap -x %g -y %g" % (a.x, a.y), "sleep " + pause, back]
         axe(a.id, "batch", *[arg for step in steps for arg in ("--step", step)])
+    left_at = time.strftime("%H:%M:%S")
     trace_action(a.platform, a.id, "tap", x=a.x, y=a.y, long=False)
     if a.back_at:
         trace_action(a.platform, a.id, "tap", x=a.back_at[0], y=a.back_at[1], long=False, after_ms=a.after)
     else:
         trace_action(a.platform, a.id, "key", name="back", after_ms=a.after)
     time.sleep(SETTLE)
-    print("tapped, then went back %d ms later" % a.after)
+    print("tapped, then went back %d ms later, at %s" % (a.after, left_at))
 
 
 def load_persona(path):

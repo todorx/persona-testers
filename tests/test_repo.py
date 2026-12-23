@@ -106,6 +106,12 @@ class Layout(unittest.TestCase):
         worker = read(os.path.join(ROOT, "skills", "persona-tester", "SKILL.md"))
         for phrase in ("## Leaving during a save", "device.py leave ", "Never use `leave` on a payment"):
             self.assertIn(phrase, worker)
+        for phrase in ("HELD", "ANSWERED", "HUNG UP"):      # the words slow_proxy.py logs
+            self.assertIn(phrase, worker)
+            self.assertIn(phrase, read(os.path.join(ROOT, "skills", "persona-tester", "scripts", "slow_proxy.py")))
+        self.assertIn("references/slow-saves.md", read(os.path.join(ROOT, "skills", "persona-fleet", "SKILL.md")))
+        self.assertIn("Never point it at production",
+                      read(os.path.join(ROOT, "skills", "persona-fleet", "references", "slow-saves.md")))
         self.assertIn("`kit`", read(os.path.join(ROOT, "skills", "persona-fleet", "references", "mode-personas.md")))
 
     def test_report_format_documents_what_the_merge_script_reads(self):

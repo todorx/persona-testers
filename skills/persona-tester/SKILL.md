@@ -98,14 +98,17 @@ milliseconds and goes back. This is the one time you act twice without looking. 
 
 1. Save once normally first, so you know what a good save looks like and where Back is. On iOS the default is
    an edge swipe, which does not close a sheet: give the Cancel, Close or Back button with `--back-at`.
-2. Slow things down. On Android run `network slow` or `network flaky` first, and `network on` after. On iOS you
-   cannot, so this depends on how slow the app's server is.
+2. If the fleet told you saves are held by the slow proxy, they are slow enough: leave the network alone.
+   Otherwise, on Android run `network slow` or `network flaky` first, and `network on` after. On iOS you cannot,
+   so this depends on how slow the app's server is.
 3. `leave` on the save button, then **at once** open a different screen (another item, another tab).
 4. Take screenshots there for at least 15 seconds without touching anything. The screen must not close, change
    or be covered by itself. A message that the save worked or failed is fine.
 5. Reopen the item: it must be saved exactly once, or the app must have said it was not.
 
-**Prove the save was still running when you left:** a saving indicator, or an item that was missing right after
+**Prove the save was still running when you left:** in the slow proxy's log the save is `HELD` before and `ANSWERED`
+after the time you left (`HUNG UP` means the app cancelled its request: check that the item is not lost). Without
+the proxy: a saving indicator, or an item that was missing right after
 you left and appeared later. Without that you caught nothing: say "save too fast to catch", never "works". If
 the save finished first, the app closed the form itself and your back then left the screen *behind* it. That is
 your timing, not a bug: try again with a smaller `--after`.

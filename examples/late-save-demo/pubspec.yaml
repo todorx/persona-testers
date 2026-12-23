@@ -1,0 +1,14 @@
+name: late_save_demo
+description: A notes app with a late-save bug, for trying out persona-testers.
+publish_to: none
+version: 1.0.0
+
+environment:
+  sdk: ^3.5.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

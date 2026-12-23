@@ -12,6 +12,7 @@ iOS Simulator (needs Xcode + AXe) and on an Android emulator (needs adb).
     device.py status   <platform> <id> <app-id>
     device.py shot     <platform> <id> <outdir> <NN> [--all]
     device.py tap      <platform> <id> X Y [--long]
+    device.py leave    <platform> <id> X Y [--after 300] [--back-at X Y]   tap (Save), then go back while it is still working
     device.py swipe    <platform> <id> X1 Y1 X2 Y2 [--ms 400]
     device.py scroll   <platform> <id> down|up|left|right
     device.py type     <platform> <id> "text"
@@ -1091,6 +1092,32 @@ def with_settle(fn, name=None):
     return run
 
 
+def cmd_leave(a):
+    """Tap X Y, wait --after ms, go back. One call to the phone, because a tester who looks at a
+    screenshot in between is seconds too late to leave while a save is still running."""
+    if not 0 <= a.after <= 10000:
+        die("--after must be between 0 and 10000 milliseconds")
+    pause = "%.3f" % (a.after / 1000.0)
+    if a.platform == "android":
+        back = "input tap %g %g" % tuple(a.back_at) if a.back_at else "input keyevent 4"
+        adb(a.id, "shell", "input tap %g %g && sleep %s && %s" % (a.x, a.y, pause, back))
+    else:
+        if a.back_at:
+            back = "tap -x %g -y %g" % tuple(a.back_at)
+        else:      # read the screen size first: it is slow, and must not eat into the pause
+            w, h = i_size(a.id)
+            back = "swipe --start-x 2 --start-y %g --end-x %g --end-y %g --duration 0.3" % (h / 2, w * .7, h / 2)
+        steps = ["tap -x %g -y %g" % (a.x, a.y), "sleep " + pause, back]
+        axe(a.id, "batch", *[arg for step in steps for arg in ("--step", step)])
+    trace_action(a.platform, a.id, "tap", x=a.x, y=a.y, long=False)
+    if a.back_at:
+        trace_action(a.platform, a.id, "tap", x=a.back_at[0], y=a.back_at[1], long=False, after_ms=a.after)
+    else:
+        trace_action(a.platform, a.id, "key", name="back", after_ms=a.after)
+    time.sleep(SETTLE)
+    print("tapped, then went back %d ms later" % a.after)
+
+
 def load_persona(path):
     try:
         with open(path) as f:
@@ -1164,6 +1191,10 @@ def build_parser():
     p.add_argument("--all", action="store_true")
     p = add("tap", with_settle(lambda a: (a_tap if a.platform == "android" else i_tap)(a), "tap"), num("x", "y"))
     p.add_argument("--long", action="store_true")
+    p = add("leave", cmd_leave, num("x", "y"))
+    p.add_argument("--after", type=int, default=300, metavar="MS", help="pause between the tap and going back")
+    p.add_argument("--back-at", type=float, nargs=2, metavar=("X", "Y"),
+                   help="tap this Back, Cancel or Close button instead of the system back")
     p = add("swipe", with_settle(lambda a: (a_swipe if a.platform == "android" else i_swipe)(a), "swipe"), num("x1", "y1", "x2", "y2"))
     p.add_argument("--ms", type=int, default=400)
     add("scroll", with_settle(lambda a: (a_scroll if a.platform == "android" else i_scroll)(a), "scroll"),

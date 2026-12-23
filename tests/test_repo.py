@@ -98,6 +98,16 @@ class Layout(unittest.TestCase):
             values = [p["traits"][key] for p in data]
             self.assertEqual(len(values), len(set(values)), "two stress personas share the same %s" % key)
 
+    def test_leaving_mid_save_is_wired_in_and_never_a_quiet_pass(self):
+        refs = os.path.join(ROOT, "skills", "persona-tester", "references", "criteria.json")
+        c = next(c for b in load(refs)["bundles"] for c in b["criteria"] if c["id"] == "leave-mid-save")
+        self.assertIn("not_tested", c["pass"])
+        self.assertNotIn("platforms", c)       # iOS can do it too, given a slow backend
+        worker = read(os.path.join(ROOT, "skills", "persona-tester", "SKILL.md"))
+        for phrase in ("## Leaving during a save", "device.py leave ", "Never use `leave` on a payment"):
+            self.assertIn(phrase, worker)
+        self.assertIn("`kit`", read(os.path.join(ROOT, "skills", "persona-fleet", "references", "mode-personas.md")))
+
     def test_report_format_documents_what_the_merge_script_reads(self):
         text = read(os.path.join(ROOT, "skills", "persona-tester", "references", "report-format.md"))
         for word in ("cause", "defect", "friction", "environment", "debrief", "never_seen_a_price", "steps", "missing"):

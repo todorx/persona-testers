@@ -96,6 +96,43 @@ class Network(unittest.TestCase):
         self.assertEqual(f.calls, [])
 
 
+class Leave(unittest.TestCase):
+    def leave(self, platform, *extra):
+        args = device.build_parser().parse_args(["leave", platform, "e", "100", "200"] + list(extra))
+        with mock.patch.object(device, "adb") as adb, mock.patch.object(device, "axe") as axe, \
+                mock.patch.object(device, "i_size", return_value=(400, 800)), \
+                mock.patch.object(device, "trace_action") as trace, mock.patch.object(device.time, "sleep"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            args.fn(args)
+        return adb, axe, trace
+
+    def test_android_taps_and_goes_back_in_one_call(self):
+        adb, _, _ = self.leave("android")
+        adb.assert_called_once_with("e", "shell", "input tap 100 200 && sleep 0.300 && input keyevent 4")
+
+    def test_ios_taps_and_swipes_back_in_one_batch(self):
+        _, axe, _ = self.leave("ios", "--after", "150")
+        axe.assert_called_once_with(
+            "e", "batch", "--step", "tap -x 100 -y 200", "--step", "sleep 0.150", "--step",
+            "swipe --start-x 2 --start-y 400 --end-x 280 --end-y 400 --duration 0.3")
+
+    def test_a_back_button_can_replace_the_system_back(self):
+        adb, _, _ = self.leave("android", "--back-at", "30", "60")
+        self.assertTrue(adb.call_args.args[2].endswith("&& input tap 30 60"))
+        _, axe, trace = self.leave("ios", "--back-at", "30", "60")
+        self.assertEqual(axe.call_args.args[-1], "tap -x 30 -y 60")
+        self.assertEqual([c.args[2] for c in trace.call_args_list], ["tap", "tap"])
+
+    def test_both_actions_are_traced_with_the_pause(self):
+        _, _, trace = self.leave("android")
+        self.assertEqual([c.args[2] for c in trace.call_args_list], ["tap", "key"])
+        self.assertEqual(trace.call_args.kwargs, {"name": "back", "after_ms": 300})
+
+    def test_a_senseless_pause_is_refused(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            self.leave("android", "--after", "-1")
+
+
 class Permissions(unittest.TestCase):
     def test_parse_reads_granted_and_denied(self):
         self.assertEqual(device.parse_permissions(DUMP), {

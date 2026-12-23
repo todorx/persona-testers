@@ -125,7 +125,7 @@ plain pass or fail for each, with a screenshot. They replace the settings matrix
 |---|---|
 | `connectivity` | Opens in airplane mode, connection lost mid-task, recovery when it returns (no lost input, no double submit), slow and flaky connection |
 | `purchases` | Price and terms clear before paying, cancelling at the pay sheet, restore purchases, paying offline, app killed at the pay step; with test payments also a declined card and a completed purchase that unlocks and survives a restart |
-| `interruptions` | Leave and return, the system killing the app, rotation, double-tapping the main button |
+| `interruptions` | Leave and return, the system killing the app, rotation, double-tapping the main button, going back while a save is still running |
 | `permissions` | Saying no at the prompt, access taken away while using the app |
 | `environment` | Low battery, time-zone change, a deep link from a cold start, long, empty and odd text |
 
@@ -227,6 +227,7 @@ The skill adds the folder to `.gitignore`: screenshots can contain private data 
 This is an early version (0.3).
 
 - The iOS Simulator cannot throttle the network; Android typing is ASCII only; per-app language needs Android 13 or newer.
+- Leaving a screen mid-save can only be caught if the save is slow enough. On iOS that needs a slow test backend; a save that was too fast is reported as not tested, not as a pass.
 - Some Flutter and game screens expose few controls, so the tester falls back to reading screenshots.
 - Personas encode assumptions about a market. They are shown to you first so you can correct them.
 - Simulated users generate hypotheses, not evidence. Their "would pay" answers are a prompt for real interviews.

@@ -21,6 +21,10 @@ Default **6**: about 4 built from the ideal customer (`kind: "icp"`), 2 from
 connection). Fewer if the machine is tight. Use `../persona-tester/references/persona-format.md` for
 the fields. Fill `{main_task}` in the stress goals with the app's main task.
 
+- If the app saves anything to a server, make one of the two stress personas `kit` (always goes back). Kit has one
+  habit on purpose: a tester with a single habit repeats it on every screen and finds navigation bugs that an
+  all-round customer walks past. Keep that goal narrow, do not add other checks to it. Prefer Android for Kit,
+  where the connection can be slowed. On iOS tell the user it needs a slow test backend to be reliable.
 - Build the customer personas from how people in **that market** actually use apps:
   what they pay for, what they trust, which phones and connections they have, which language.
   Turn each into behaviours the tester can act on (for example "looks for the free option first").

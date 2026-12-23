@@ -229,5 +229,14 @@ class MaestroCli(unittest.TestCase):
             self.assertIn("no trace.jsonl", r.stderr)
 
 
+class LeaveFlow(unittest.TestCase):
+    def test_the_flow_warns_that_the_timing_is_not_replayed(self):
+        steps = [{"action": "launch", "app": "demo"}, {"action": "tap", "label": "Save"},
+                 {"action": "key", "name": "back", "platform": "android", "after_ms": 300}]
+        flow = to_maestro.build_flow(steps)
+        self.assertIn("- tapOn: 'Save'\n# TIMING: the tester left 300 ms after", flow)
+        self.assertTrue(flow.endswith("- back\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

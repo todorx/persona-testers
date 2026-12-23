@@ -146,5 +146,29 @@
       "theme": "dark",
       "network": "normal"
     }
+  },
+  {
+    "id": "kit",
+    "kind": "stress",
+    "profile": "Waiter, 24. Checks the phone between tables and never waits for a screen to finish.",
+    "goal": "Leave every screen early, above all while something is saving or loading, and check that nothing jumps, closes or goes missing afterwards. Use this task to get around: {main_task}",
+    "behaviors": [
+      "Goes back during every save, with `device.py leave`",
+      "Opens another screen straight away and stays there to see if it changes by itself",
+      "Goes back to check that the item was saved exactly once"
+    ],
+    "traits": {
+      "mindset": "restless",
+      "exploration": "enters and leaves every screen that saves or loads",
+      "habit": "always hits back before the app is done"
+    },
+    "locale": "en-US",
+    "platform": "any",
+    "device": {
+      "form": "phone",
+      "font_scale": 1.0,
+      "theme": "light",
+      "network": "flaky"
+    }
   }
 ]

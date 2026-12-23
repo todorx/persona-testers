@@ -117,6 +117,9 @@ def build_flow(steps, app_id=None, to_screen=None, expect=None, notes=()):
     if not any(s.get("action") == "launch" for s in chosen):
         out.append("- launchApp")
     for s in chosen:
+        if "after_ms" in s:
+            out.append("# TIMING: the tester left %s ms after the tap above. Maestro may wait longer: slow the backend down."
+                       % s["after_ms"])
         out += convert(s)
     if expect:
         out.append("- assertVisible: %s" % q(regex_literal(expect)))

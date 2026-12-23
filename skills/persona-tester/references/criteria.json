@@ -113,6 +113,12 @@
           "label": "Tapping the main button twice, fast",
           "how": "On the step that saves, sends or buys, tap the button twice in a row with two `tap` commands and no look between them (never on a real payment: use the step just before it).",
           "pass": "The action happens once. No duplicate entry, double message or double navigation."
+        },
+        {
+          "id": "leave-mid-save",
+          "label": "Leaving the screen while a save is still running",
+          "how": "Follow 'Leaving during a save' in the worker skill. Fill in the form, use `leave` on the save button (never on a payment, a real message or a delete), open a different screen at once and stay there for at least 15 seconds. Then reopen the saved item.",
+          "pass": "The late response does not close, replace or cover the screen the user is on now, and the item is saved once, or the user is told it was not. Pass only with proof the save was still running when you left; if it was too fast to catch, record not_tested."
         }
       ]
     },
